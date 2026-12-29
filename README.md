@@ -76,3 +76,7 @@ cd agent
 python -m pip install -e ".[dev]"
 python -m pytest
 ```
+
+## License
+
+[MIT](LICENSE). Bundled fonts and the MediaPipe hand model keep their own licenses, which sit beside those files.

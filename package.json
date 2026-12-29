@@ -2,6 +2,7 @@
   "name": "procuremate",
   "version": "0.1.0",
   "private": true,
+  "license": "MIT",
   "description": "ProcureMate: camera-based inventory tracking for shelters, clinics, food banks and stockrooms.",
   "workspaces": [
     "apps/web",

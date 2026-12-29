@@ -5,7 +5,7 @@ Pod::Spec.new do |s|
   s.description = 'A bounded ephemeral HTTPS client pinned to an authenticated facility computer.'
   s.author = 'ProcureMate'
   s.homepage = 'https://www.procuremateai.com'
-  s.license = { :type => 'Proprietary' }
+  s.license = { :type => 'MIT' }
   s.platforms = { :ios => '16.4' }
   s.source = { :git => 'https://github.com/ProcureMateLLC/procuremate.git' }
   s.static_framework = true
