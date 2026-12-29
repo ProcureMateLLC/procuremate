@@ -1,0 +1,206 @@
+{
+  "heartbeats": [
+    {
+      "active_camera_ids": [
+        "11111111-1111-4111-8111-111111111111"
+      ],
+      "agent_version": "0.3.21",
+      "camera_counters": {},
+      "camera_ids": [
+        "11111111-1111-4111-8111-111111111111"
+      ],
+      "camera_resume_markers": {},
+      "dropped_results_since_report": 1,
+      "dropped_results_total": 2,
+      "failed_camera_ids": [],
+      "login_rejected_camera_ids": [],
+      "parked_results": {},
+      "previous_exit": null,
+      "questions_by_cause": {
+        "movement_invalid": {
+          "since_report": 0,
+          "total": 0
+        },
+        "movement_unreadable": {
+          "since_report": 0,
+          "total": 0
+        },
+        "queue_full": {
+          "since_report": 0,
+          "total": 0
+        },
+        "read_failed": {
+          "since_report": 0,
+          "total": 0
+        },
+        "read_failed_contract": {
+          "since_report": 0,
+          "total": 0
+        },
+        "read_failed_cut": {
+          "since_report": 0,
+          "total": 0
+        },
+        "read_failed_http_4xx": {
+          "since_report": 0,
+          "total": 0
+        },
+        "read_failed_http_5xx": {
+          "since_report": 0,
+          "total": 0
+        },
+        "read_failed_network": {
+          "since_report": 0,
+          "total": 0
+        },
+        "read_failed_other": {
+          "since_report": 0,
+          "total": 0
+        },
+        "read_paused": {
+          "since_report": 0,
+          "total": 0
+        },
+        "tied_arms": {
+          "since_report": 0,
+          "total": 0
+        },
+        "unspecified": {
+          "since_report": 0,
+          "total": 0
+        }
+      },
+      "queued_results": 0,
+      "recognition_fault": null,
+      "recognition_ready": false,
+      "run_id": "33333333-3333-4333-8333-333333333333",
+      "run_started_at": "2026-10-01T12:00:00+00:00",
+      "silent_losses": {
+        "discarded_on_reset": {
+          "since_report": 0,
+          "total": 0
+        },
+        "empty_reply": {
+          "since_report": 0,
+          "total": 0
+        },
+        "frames_not_ready": {
+          "since_report": 0,
+          "total": 0
+        },
+        "frames_replaced": {
+          "since_report": 0,
+          "total": 0
+        },
+        "frames_trigger_failed": {
+          "since_report": 0,
+          "total": 0
+        },
+        "grounding_invalid": {
+          "since_report": 0,
+          "total": 0
+        },
+        "held_to_lens": {
+          "since_report": 0,
+          "total": 0
+        },
+        "held_to_lens_capped": {
+          "since_report": 0,
+          "total": 0
+        },
+        "held_to_lens_sent": {
+          "since_report": 0,
+          "total": 0
+        },
+        "outside_window": {
+          "since_report": 0,
+          "total": 0
+        },
+        "queue_full": {
+          "since_report": 0,
+          "total": 0
+        },
+        "results_parked_5xx": {
+          "since_report": 0,
+          "total": 0
+        },
+        "results_parked_expired": {
+          "since_report": 0,
+          "total": 0
+        },
+        "results_rejected_4xx": {
+          "since_report": 0,
+          "total": 0
+        },
+        "results_stale_config": {
+          "since_report": 0,
+          "total": 0
+        },
+        "schema_invalid": {
+          "since_report": 0,
+          "total": 0
+        },
+        "seconds_not_ready": {
+          "since_report": 0,
+          "total": 0
+        }
+      },
+      "status": "online"
+    }
+  ],
+  "helper_version": "0.3.21",
+  "results": [
+    {
+      "agent_request_id": "counted-contract-sample",
+      "camera_id": "11111111-1111-4111-8111-111111111111",
+      "captured_at": "2026-10-01T12:00:00+00:00",
+      "catalog_selection": {
+        "contract": "room-catalog-v1",
+        "inventory_item_id": null,
+        "snapshot_id": "sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+        "status": "not_on_list"
+      },
+      "config_revision": "monitoring-v1:contract-sample",
+      "contract": "semantic-v1",
+      "evidence": {
+        "pairs": 2
+      },
+      "observation": {
+        "direction": "added",
+        "model_id": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "policy_id": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        "product": {
+          "brand": "",
+          "name": "WATER",
+          "package_type": "bottle",
+          "size": "",
+          "variant": ""
+        },
+        "quantity": 6,
+        "quantity_basis": "package_count"
+      },
+      "observed_label": {
+        "identity_readable": true,
+        "visible_text": "WATER 6 BOTTLES"
+      },
+      "quantity_evidence": {
+        "after": 6,
+        "before": 0,
+        "kind": "beverage_pack",
+        "label_text": "6 BOTTLES",
+        "packages_moved": 1,
+        "units_per_package": 6
+      },
+      "room_id": "22222222-2222-4222-8222-222222222222"
+    },
+    {
+      "agent_request_id": "unidentified-contract-sample",
+      "camera_id": "11111111-1111-4111-8111-111111111111",
+      "captured_at": "2026-10-01T12:00:00+00:00",
+      "config_revision": "monitoring-v1:contract-sample",
+      "note": "A shelf action could not be identified reliably. Inventory was not changed.",
+      "outcome": "unidentified_grab",
+      "room_id": "22222222-2222-4222-8222-222222222222"
+    }
+  ]
+}

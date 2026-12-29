@@ -1,0 +1,34 @@
+{
+  "movements": [
+    {
+      "seconds": 2.2,
+      "direction": "removed",
+      "product": {
+        "name": "Rubbing Alcohol",
+        "brand": "Leader",
+        "variant": "91%",
+        "size": "",
+        "package_type": "bottle",
+        "visible_text": "LEADER Rubbing Alcohol 91%",
+        "identity_readable": true,
+        "quantity": 1
+      },
+      "quantity_evidence": {
+        "kind": "individual",
+        "packages_moved": 1,
+        "units_per_package": 1,
+        "label_text": "",
+        "before": 2,
+        "after": 1
+      },
+      "catalog_selection": {
+        "contract": "room-catalog-v1",
+        "snapshot_id": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "status": "matched",
+        "inventory_item_id": "33333333-3333-4333-a333-333333333333"
+      }
+    }
+  ],
+  "model_id": "sha256:0fd42058fc9b2bbb5a72e24989c3f99fbe85c666c6e2aff90701086e5904124d",
+  "policy_id": "sha256:e48cce664a5ab2bfe6dbcc671d6c33c465f45f1648c1e8d66cdcd8fe9dec5c48"
+}

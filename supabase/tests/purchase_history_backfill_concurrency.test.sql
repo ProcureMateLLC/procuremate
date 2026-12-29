@@ -1,0 +1,50 @@
+\ir setup.sql
+create extension if not exists dblink with schema extensions;
+select no_plan();
+create temp table history_race_org as select * from test_make_org('history-race-'||gen_random_uuid()::text);
+insert into public.invoices(organization_id,vendor_name,invoice_date,total_amount)
+ select org_id,'History source '||n,'2020-01-01',n from history_race_org cross join generate_series(1,5) n;
+select extensions.dblink_connect('history_first',format('dbname=%L port=%s',current_database(),current_setting('port')));
+select extensions.dblink_connect('history_retry',format('dbname=%L port=%s',current_database(),current_setting('port')));
+select extensions.dblink_connect('history_next',format('dbname=%L port=%s',current_database(),current_setting('port')));
+select extensions.dblink_exec('history_first',format('set role authenticated; set request.jwt.claim.sub=%L; set request.jwt.claim.role=''authenticated''',user_id)) from history_race_org;
+select extensions.dblink_exec('history_retry',format('set role authenticated; set request.jwt.claim.sub=%L; set request.jwt.claim.role=''authenticated''',user_id)) from history_race_org;
+select extensions.dblink_exec('history_next',format('set role authenticated; set request.jwt.claim.sub=%L; set request.jwt.claim.role=''authenticated''',user_id)) from history_race_org;
+select extensions.dblink_exec('history_first','begin read only');
+select is((select result#>>'{summary,totalCount}' from extensions.dblink('history_first','select public.load_purchase_history_v1(null,null,2)') as r(result jsonb)),'5','dry run works inside a database-enforced read-only transaction');
+select extensions.dblink_exec('history_first','commit');
+select is((select count(*) from public.purchase_history_runs where organization_id=(select org_id from history_race_org)),0::bigint,'read-only preview persisted no run');
+select extensions.dblink_exec('history_first','begin');
+create temp table history_start_receipt as select result from extensions.dblink('history_first',
+ $$select public.start_purchase_history_v1('65800000-0000-4000-8000-000000000010')$$) as r(result jsonb);
+select is(extensions.dblink_send_query('history_retry',$$select public.start_purchase_history_v1('65800000-0000-4000-8000-000000000010')$$),1,'duplicate start dispatched');
+select pg_sleep(0.1);
+select is(extensions.dblink_is_busy('history_retry'),1,'duplicate start waits for the snapshot transaction');
+select extensions.dblink_exec('history_first','commit');
+select is((select result from extensions.dblink_get_result('history_retry') as r(result jsonb)),(select result from history_start_receipt),'concurrent start returns original receipt');
+select * from extensions.dblink_get_result('history_retry') as drained(result jsonb);
+select extensions.dblink_exec('history_first','begin');
+create temp table history_batch_receipt as select result from extensions.dblink('history_first',
+ $$select public.process_purchase_history_v1('65800000-0000-4000-8000-000000000010','65800000-0000-4000-8000-000000000011',2)$$) as r(result jsonb);
+select is(extensions.dblink_send_query('history_retry',$$select public.process_purchase_history_v1('65800000-0000-4000-8000-000000000010','65800000-0000-4000-8000-000000000011',2)$$),1,'lost response retry dispatched');
+select is(extensions.dblink_send_query('history_next',$$select public.process_purchase_history_v1('65800000-0000-4000-8000-000000000010','65800000-0000-4000-8000-000000000012',2)$$),1,'next batch dispatched concurrently');
+select pg_sleep(0.1);
+select is(extensions.dblink_is_busy('history_retry'),1,'same batch waits for original transaction');
+select is(extensions.dblink_is_busy('history_next'),1,'different batch serializes on the same run');
+select extensions.dblink_exec('history_first','commit');
+select is((select result from extensions.dblink_get_result('history_retry') as r(result jsonb)),(select result from history_batch_receipt),'concurrent retry returns original batch receipt');
+select * from extensions.dblink_get_result('history_retry') as drained(result jsonb);
+select is((select result->>'remainingCount' from extensions.dblink_get_result('history_next') as r(result jsonb)),'1','next batch observes committed progress instead of duplicating it');
+select * from extensions.dblink_get_result('history_next') as drained(result jsonb);
+select extensions.dblink_exec('history_first','begin');
+select * from extensions.dblink('history_first',$$select public.process_purchase_history_v1('65800000-0000-4000-8000-000000000010','65800000-0000-4000-8000-000000000013',2)$$) as r(result jsonb);
+select extensions.dblink_disconnect('history_first');
+select is((select count(*) from public.purchase_history_entries where organization_id=(select org_id from history_race_org) and processed_at is null),1::bigint,'disconnect before commit leaves the last entry resumable');
+select is((select count(*) from public.purchase_history_batches where organization_id=(select org_id from history_race_org)),2::bigint,'disconnect leaves no false completion receipt');
+select is((select result->>'complete' from extensions.dblink('history_next',$$select public.process_purchase_history_v1('65800000-0000-4000-8000-000000000010','65800000-0000-4000-8000-000000000013',2)$$) as r(result jsonb)),'true','same interrupted batch can finish after reconnect');
+select is((select count(*) from public.spend_events where organization_id=(select org_id from history_race_org)),0::bigint,'unverified sources never become financial facts during a race');
+select extensions.dblink_disconnect('history_retry');
+select extensions.dblink_disconnect('history_next');
+delete from public.organizations where id=(select org_id from history_race_org);
+delete from auth.users where id=(select user_id from history_race_org);
+select * from finish();

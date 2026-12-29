@@ -1,0 +1,24 @@
+{
+  "order": {
+    "id": "ORDER1",
+    "merchant": { "id": "MERCHANT1" },
+    "currency": "USD",
+    "total": 9007199254740993,
+    "paymentState": "PAID",
+    "state": "open",
+    "createdTime": 1792411200000,
+    "modifiedTime": 1792411201000
+  },
+  "lines": [
+    {
+      "id": "LINE1",
+      "item": { "id": "CABLE1M" },
+      "name": "Cable 1 metre",
+      "quantitySold": 2,
+      "unitQty": 2000,
+      "unitName": "box",
+      "modifications": [],
+      "refunded": false
+    }
+  ]
+}

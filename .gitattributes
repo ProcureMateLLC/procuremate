@@ -1,0 +1,42 @@
+# Line-ending normalization.
+# Store LF in the repo and check out LF on every platform. Without this,
+# Windows clones (core.autocrlf=true) get a CRLF working tree, which:
+#   - trips `prettier --check` locally even though CI (Linux/LF) is green, and
+#   - corrupts LF-only files like the .husky/* git hooks and scripts/*.sh
+#     (bash chokes on CRLF shebangs/line endings).
+* text=auto eol=lf
+
+# Files that must stay LF regardless of detection.
+*.sh        text eol=lf
+*.mjs       text eol=lf
+*.cjs       text eol=lf
+*.sql       text eol=lf
+
+# Binary assets — never apply text transforms or diffing.
+*.png       binary
+*.jpg       binary
+*.jpeg      binary
+*.gif       binary
+*.ico       binary
+*.webp      binary
+*.avif      binary
+*.woff      binary
+*.woff2     binary
+*.ttf       binary
+*.eot       binary
+*.pdf       binary
+*.gz        binary
+
+# Generated / vendored — keep out of diffs and language stats.
+package-lock.json                              linguist-generated=true
+packages/shared-types/src/database.types.ts    linguist-generated=true
+
+# graphify's map is a ~600k-line, ~22 MB generated JSON — not something to resolve by
+# hand. `npm run graph:setup` registers the union merge driver in your LOCAL
+# git config (it holds a machine-specific interpreter path); this line opts the
+# file into it. If you skipped setup git does NOT warn you: it silently falls
+# back to a normal text merge, and because most edits across 600k lines don't
+# overlap it reports a clean SUCCESSFUL merge that blends two branches' maps
+# into one matching neither. Never trust an auto-merge here — regenerate with
+# `npm run graph:refresh` instead.
+graphify-out/graph.json                        linguist-generated=true merge=graphify

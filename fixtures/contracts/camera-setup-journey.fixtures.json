@@ -1,0 +1,143 @@
+{
+  "$comment": [
+    "THE source of truth for the camera setup journey rule.",
+    "Read by apps/web/lib/cameras/__tests__/setup-journey.test.ts AND",
+    "agent/tests/test_journey.py. Adding a case here obliges both languages.",
+    "Keys are camelCase; the Python test converts to snake_case."
+  ],
+  "cases": [
+    {
+      "name": "nothing installed yet",
+      "input": {
+        "helperInstalled": false,
+        "helperOnline": false,
+        "helperPaired": false,
+        "camerasDiscovered": 0,
+        "camerasAssigned": 0
+      },
+      "expected": {
+        "activeStep": 1,
+        "steps": [
+          { "id": 1, "state": "active" },
+          { "id": 2, "state": "todo" },
+          { "id": 3, "state": "todo" }
+        ],
+        "complete": false
+      }
+    },
+    {
+      "name": "installed but not yet paired",
+      "input": {
+        "helperInstalled": true,
+        "helperOnline": true,
+        "helperPaired": false,
+        "camerasDiscovered": 0,
+        "camerasAssigned": 0
+      },
+      "expected": {
+        "activeStep": 1,
+        "steps": [
+          { "id": 1, "state": "active" },
+          { "id": 2, "state": "todo" },
+          { "id": 3, "state": "todo" }
+        ],
+        "complete": false
+      }
+    },
+    {
+      "name": "online and paired, scanning with nothing found",
+      "input": {
+        "helperInstalled": true,
+        "helperOnline": true,
+        "helperPaired": true,
+        "camerasDiscovered": 0,
+        "camerasAssigned": 0
+      },
+      "expected": {
+        "activeStep": 2,
+        "steps": [
+          { "id": 1, "state": "done" },
+          { "id": 2, "state": "active" },
+          { "id": 3, "state": "todo" }
+        ],
+        "complete": false
+      }
+    },
+    {
+      "name": "camera found but not assigned to a room",
+      "input": {
+        "helperInstalled": true,
+        "helperOnline": true,
+        "helperPaired": true,
+        "camerasDiscovered": 2,
+        "camerasAssigned": 0
+      },
+      "expected": {
+        "activeStep": 3,
+        "steps": [
+          { "id": 1, "state": "done" },
+          { "id": 2, "state": "done" },
+          { "id": 3, "state": "active" }
+        ],
+        "complete": false
+      }
+    },
+    {
+      "name": "fully set up",
+      "input": {
+        "helperInstalled": true,
+        "helperOnline": true,
+        "helperPaired": true,
+        "camerasDiscovered": 2,
+        "camerasAssigned": 1
+      },
+      "expected": {
+        "activeStep": 3,
+        "steps": [
+          { "id": 1, "state": "done" },
+          { "id": 2, "state": "done" },
+          { "id": 3, "state": "done" }
+        ],
+        "complete": true
+      }
+    },
+    {
+      "name": "helper went offline after setup completed - reconnecting is the real next action",
+      "input": {
+        "helperInstalled": true,
+        "helperOnline": false,
+        "helperPaired": true,
+        "camerasDiscovered": 2,
+        "camerasAssigned": 1
+      },
+      "expected": {
+        "activeStep": 1,
+        "steps": [
+          { "id": 1, "state": "active" },
+          { "id": 2, "state": "done" },
+          { "id": 3, "state": "done" }
+        ],
+        "complete": false
+      }
+    },
+    {
+      "name": "assigned count can never exceed discovered, but the rule must not crash if it does",
+      "input": {
+        "helperInstalled": true,
+        "helperOnline": true,
+        "helperPaired": true,
+        "camerasDiscovered": 0,
+        "camerasAssigned": 3
+      },
+      "expected": {
+        "activeStep": 2,
+        "steps": [
+          { "id": 1, "state": "done" },
+          { "id": 2, "state": "active" },
+          { "id": 3, "state": "done" }
+        ],
+        "complete": false
+      }
+    }
+  ]
+}

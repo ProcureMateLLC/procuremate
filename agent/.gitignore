@@ -1,0 +1,15 @@
+.venv/
+.venv-build/
+build/
+__pycache__/
+*.pyc
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+*.egg-info/
+dist/
+*.jpg
+*.jpeg
+
+# Windows version resource; build.ps1 regenerates it for local builds (no publication)
+installer/windows/version_info.txt

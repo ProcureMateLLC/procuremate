@@ -1,0 +1,24 @@
+# Verify the live action response loads and both native action tabs are usable.
+# The pure engine and API contract suites verify the buy/move calculations.
+appId: ${MAESTRO_APP_ID}
+---
+- runFlow: ../subflows/sign-in.yaml
+
+- tapOn: 'Buy'
+- extendedWaitUntil:
+    visible: 'Buy [0-9]+'
+    timeout: 20000
+
+# A read failure renders an error panel; anything else means the board loaded,
+# including the healthy "nothing to buy" state, which is a real answer.
+- assertNotVisible: 'Something went wrong'
+
+# Move is the engine's cheapest-correct-action tab. Its presence is the contract
+# that buy/move/ok came from `reorderBoard`, not from a client-side rule.
+- tapOn: 'Move [0-9]+'
+- extendedWaitUntil:
+    visible: 'Move [0-9]+'
+    timeout: 20000
+- assertNotVisible: 'Something went wrong'
+- tapOn: 'Past orders [0-9]+'
+- assertVisible: 'Past orders [0-9]+'

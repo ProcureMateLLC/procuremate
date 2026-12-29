@@ -1,0 +1,9 @@
+# V-JEPA 2 for scripts/evaluate_vjepa_concealment.py (PM-620), evaluation computer only.
+# Not a pyproject.toml extra: CI treats any edit there as a Helper runtime change.
+# torchvision and pillow are the video processor's own dependencies.
+# Into a separate evaluation venv outside the repo (not agent/.venv, which CI mirrors),
+# from agent/: python -m pip install -e ".[dev]" -r scripts/vjepa-requirements.txt
+torch>=2.14,<3
+transformers>=5.20,<6
+torchvision>=0.29,<1
+pillow>=11,<14

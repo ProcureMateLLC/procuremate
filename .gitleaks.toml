@@ -1,0 +1,7 @@
+title = "ProcureMate gitleaks config"
+
+[allowlist]
+description = "Ignore fake credentials in test fixtures and docs"
+paths = [
+  '''apps/web/lib/buy-agent/__tests__''',
+]

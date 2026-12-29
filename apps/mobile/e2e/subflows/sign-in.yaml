@@ -1,0 +1,78 @@
+# Shared sign-in, so each journey starts from a known signed-in state without
+# repeating the credential handling.
+appId: ${MAESTRO_APP_ID}
+---
+- assertTrue:
+    condition: ${typeof MAESTRO_E2E_EMAIL === 'string' && MAESTRO_E2E_EMAIL.length > 0 && typeof MAESTRO_E2E_PASSWORD === 'string' && MAESTRO_E2E_PASSWORD.length > 0}
+    label: Isolated test credentials are available
+- clearState
+- launchApp
+- extendedWaitUntil:
+    visible: 'Welcome back\.'
+    timeout: 30000
+- takeScreenshot: 00-before-credentials
+- scrollUntilVisible:
+    element:
+      id: 'sign-in-email'
+    direction: DOWN
+- tapOn:
+    id: 'sign-in-email'
+    point: '10%,50%'
+    retryTapIfNoChange: true
+- waitForAnimationToEnd
+- takeScreenshot: 00-email-before-credentials
+- inputText: ${MAESTRO_E2E_EMAIL}
+- hideKeyboard
+- scrollUntilVisible:
+    element:
+      id: 'sign-in-password'
+    direction: DOWN
+- tapOn:
+    id: 'sign-in-password'
+    point: '10%,50%'
+    retryTapIfNoChange: true
+- waitForAnimationToEnd
+- inputText: ${MAESTRO_E2E_PASSWORD}
+# iOS hideKeyboard uses synthetic swipes and can fail after dismissing the
+# password keyboard. Tap the non-interactive label instead, as Maestro advises.
+- runFlow:
+    when:
+      platform: iOS
+    commands:
+      - tapOn:
+          text: 'Password'
+          index: 0
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - hideKeyboard
+- scrollUntilVisible:
+    element:
+      text: 'Sign in'
+    direction: DOWN
+- assertVisible:
+    text: 'Sign in'
+    enabled: true
+- waitForAnimationToEnd
+- tapOn:
+    text: 'Sign in'
+    enabled: true
+    retryTapIfNoChange: true
+# A fresh iOS simulator may cover Home with its password-manager prompt.
+# Handle it before requiring Track, which the modal can hide from accessibility.
+# Decline storage of the private fixture password; app autofill stays enabled.
+- runFlow:
+    when:
+      platform: iOS
+    commands:
+      - extendedWaitUntil:
+          visible: 'Track(, [0-9]+ to review)?|Not Now'
+          timeout: 45000
+      - tapOn:
+          text: 'Not Now'
+          optional: true
+- extendedWaitUntil:
+    visible: 'Track(, [0-9]+ to review)?'
+    timeout: 45000
+- waitForAnimationToEnd

@@ -1,0 +1,16 @@
+# 1) Reject commits whose message looks like it might leak a secret.
+# Hard to be exhaustive — pattern catches obvious AWS keys, Supabase service
+# role JWTs, and Anthropic API keys. CI's secret scanner is the real backstop.
+msg_file="$1"
+if grep -qE '(AKIA[0-9A-Z]{16}|sk-ant-[A-Za-z0-9_-]{20,}|eyJhbGciOi[A-Za-z0-9_-]+\.[A-Za-z0-9_-]{40,})' "$msg_file"; then
+  echo "Refusing commit: message looks like it contains a secret." >&2
+  echo "Edit your commit message to remove the credential before committing." >&2
+  exit 1
+fi
+
+# 2) Enforce conventional-commit format. Skip merge commits, fixups, reverts.
+first_line=$(head -n 1 "$msg_file")
+case "$first_line" in
+  Merge*|fixup!*|squash!*|amend!*|Revert*) exit 0 ;;
+esac
+npx --no-install commitlint --edit "$msg_file"

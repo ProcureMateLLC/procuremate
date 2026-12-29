@@ -1,0 +1,36 @@
+# The fixture room's code is restored to enabled before this journey finishes.
+appId: ${MAESTRO_APP_ID}
+---
+- runFlow: ../subflows/sign-in.yaml
+- openLink: 'procuremate://inventory/room/${MAESTRO_E2E_ROOM_ID}'
+- extendedWaitUntil:
+    visible: 'Mobile E2E room'
+    timeout: 20000
+- tapOn: 'Room QR code'
+- extendedWaitUntil:
+    visible: 'Ready to scan'
+    timeout: 20000
+- assertVisible: 'QR code for Mobile E2E room'
+- tapOn: 'Disable code'
+- extendedWaitUntil:
+    visible: 'Disabled'
+    timeout: 20000
+- tapOn: 'Enable code'
+- extendedWaitUntil:
+    visible: 'Ready to scan'
+    timeout: 20000
+- tapOn: 'Regenerate code'
+- assertVisible: 'Replace this code\?'
+- tapOn: 'Keep current code'
+- tapOn: 'Close room QR code'
+- stopApp
+- runFlow: ../subflows/sign-in.yaml
+- openLink: 'procuremate://inventory/room/${MAESTRO_E2E_ROOM_ID}'
+- extendedWaitUntil:
+    visible: 'Mobile E2E room'
+    timeout: 20000
+- tapOn: 'Room QR code'
+- extendedWaitUntil:
+    visible: 'Ready to scan'
+    timeout: 20000
+- assertVisible: 'QR code for Mobile E2E room'

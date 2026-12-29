@@ -1,0 +1,25 @@
+{
+  "movements": [
+    {
+      "seconds": 2.2,
+      "direction": "removed",
+      "product": {
+        "name": "Rubbing Alcohol",
+        "brand": "Leader",
+        "variant": "91%",
+        "size": "16 fl oz",
+        "package_type": "bottle",
+        "visible_text": "LEADER Rubbing Alcohol 91% 16 FL OZ",
+        "identity_readable": true,
+        "quantity": 1
+      }
+    },
+    {
+      "seconds": 5,
+      "direction": "uncertain",
+      "product": null
+    }
+  ],
+  "model_id": "sha256:0fd42058fc9b2bbb5a72e24989c3f99fbe85c666c6e2aff90701086e5904124d",
+  "policy_id": "sha256:9c1748d72cd666c94fa87a3c699fb35f80a4d801f0ef4959714fd7c4ac376ab1"
+}

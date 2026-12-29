@@ -1,0 +1,245 @@
+# This manual journey never submits counts, requests, QR changes, or account deletion.
+# It proves only the current deployed read paths; full acceptance remains separate.
+appId: ${MAESTRO_APP_ID}
+---
+- runFlow: ../subflows/sign-in.yaml
+- waitForAnimationToEnd
+- takeScreenshot: 01-signed-in-state
+- extendedWaitUntil:
+    visible: 'How can I help\?'
+    timeout: 30000
+- takeScreenshot: 01-loaded-home
+# Reopen the installed app without clearing its secure session or signing in again.
+- stopApp
+- launchApp
+- extendedWaitUntil:
+    visible: 'How can I help\?'
+    timeout: 45000
+- assertNotVisible: 'Welcome back\.'
+- takeScreenshot: 01-restored-session
+- tapOn: 'More'
+- scrollUntilVisible:
+    element:
+      text: 'Activity.*'
+    direction: DOWN
+- tapOn: 'Activity.*'
+- extendedWaitUntil:
+    visible: 'Find an item'
+    timeout: 30000
+- assertNotVisible: 'Activity may be out of date'
+- takeScreenshot: 14-activity
+- tapOn: 'Filters'
+- assertVisible: 'Filter activity'
+- takeScreenshot: 14-activity-filter-sheet
+- swipe:
+    from:
+      text: 'Period, 30 days'
+    direction: LEFT
+- tapOn: 'Period, 90 days'
+- swipe:
+    from:
+      text: 'Source, Cameras'
+    direction: LEFT
+- tapOn: 'Source, Manual'
+- takeScreenshot: 14-activity-filters
+- tapOn: 'Close filters'
+- extendedWaitUntil:
+    notVisible: 'Updating activity'
+    timeout: 30000
+- assertVisible: '90 days'
+- assertNotVisible: 'Activity may be out of date'
+- takeScreenshot: 14-activity-filtered
+# Exercise a real event when the reviewer has one; the empty state remains
+# evidence of an empty fixture, never evidence of a passing detail journey.
+- runFlow:
+    when:
+      visible: '(Adjusted|Received|Consumed|Waste recorded for|Sample recorded for) .*,.*'
+    commands:
+      - tapOn:
+          text: '(Adjusted|Received|Consumed|Waste recorded for|Sample recorded for) .*,.*'
+          index: 0
+      - assertVisible: 'Event details'
+      - takeScreenshot: 14-activity-detail
+      - tapOn: 'Back to activity'
+      - assertVisible: '90 days'
+      - takeScreenshot: 14-activity-return
+- tapOn: 'Back'
+- tapOn: 'Home'
+- scrollUntilVisible:
+    element:
+      text: 'Workspace tools'
+    direction: DOWN
+- assertNotVisible: 'Something went wrong'
+- takeScreenshot: 01-home-tools
+- scrollUntilVisible:
+    element:
+      text: 'How can I help\?'
+    direction: UP
+- tapOn: 'How can I help\?'
+- waitForAnimationToEnd
+- takeScreenshot: 01-home
+- tapOn: 'Track(, [0-9]+ to review)?'
+- extendedWaitUntil:
+    visible: 'Search inventory'
+    timeout: 30000
+- waitForAnimationToEnd
+- takeScreenshot: 04-track-inventory
+- tapOn: 'Search inventory'
+- inputText: 'Mobile '
+- inputText: 'E2e'
+- extendedWaitUntil:
+    visible: 'Mobile E2e Stock(,.*)?'
+    timeout: 30000
+- takeScreenshot: 04-multiword-search
+- tapOn: 'Rooms'
+- tapOn: 'Inventory'
+- extendedWaitUntil:
+    visible: 'Search inventory'
+    timeout: 30000
+- tapOn: 'More filters'
+- assertVisible: 'Recommended action'
+- takeScreenshot: 05-inventory-filters
+- tapOn: 'More filters'
+- tapOn: 'Rooms'
+- extendedWaitUntil:
+    visible: 'Mobile E2E room.*'
+    timeout: 30000
+- waitForAnimationToEnd
+- takeScreenshot: 06-track-rooms
+- tapOn: 'Scan'
+- extendedWaitUntil:
+    visible: 'Capture shelf'
+    timeout: 30000
+- takeScreenshot: 07-scan
+- tapOn: 'Buy'
+- extendedWaitUntil:
+    visible: 'Explore|Restock is coming soon'
+    timeout: 30000
+- takeScreenshot: 08-buy
+- tapOn: 'More'
+- assertVisible: 'Settings.*'
+- takeScreenshot: 09-more
+- tapOn: 'Billing & plan.*'
+- extendedWaitUntil:
+    visible: 'Free trial|Active|Payment overdue|Canceled|Payment needed'
+    timeout: 30000
+# Inspect the real plan without opening Stripe or accepting renewal terms.
+- assertNotVisible: 'Loading billing'
+- takeScreenshot: 09-billing-plan
+- tapOn: 'Back'
+- tapOn: 'Settings.*'
+- takeScreenshot: 10-settings-light
+- scrollUntilVisible:
+    element:
+      text: 'AI usage.*'
+    direction: DOWN
+- tapOn: 'AI usage.*'
+- extendedWaitUntil:
+    visible: '.*monthly Argus tokens used|AI usage could not load|AI usage is unavailable offline'
+    timeout: 30000
+# A visible unavailable state is captured honestly; it is not a successful usage read.
+- takeScreenshot: 10-ai-usage
+- tapOn: 'Back to Settings'
+- scrollUntilVisible:
+    element:
+      text: 'Appearance.*'
+    direction: DOWN
+- tapOn: 'Appearance.*'
+- scrollUntilVisible:
+    element:
+      text: 'Extra large'
+    direction: DOWN
+- tapOn: 'Extra large'
+- tapOn: 'Back to More'
+- takeScreenshot: 11-more-large-text
+- scrollUntilVisible:
+    element:
+      text: 'Settings.*'
+    direction: DOWN
+- tapOn: 'Settings.*'
+- takeScreenshot: 11-settings-large-text
+- scrollUntilVisible:
+    element:
+      text: 'Appearance.*'
+    direction: DOWN
+- tapOn: 'Appearance.*'
+- scrollUntilVisible:
+    element:
+      text: 'Default'
+    direction: DOWN
+- tapOn: 'Default'
+- scrollUntilVisible:
+    element:
+      text: 'Dark'
+    direction: UP
+- tapOn: 'Dark'
+- scrollUntilVisible:
+    element:
+      text: 'Your account'
+    direction: UP
+- takeScreenshot: 12-settings-dark
+- scrollUntilVisible:
+    element:
+      text: 'Light'
+    direction: DOWN
+- tapOn: 'Light'
+- tapOn: 'Back to More'
+- tapOn: 'Home'
+- extendedWaitUntil:
+    visible: 'How can I help\?'
+    timeout: 30000
+- waitForAnimationToEnd
+- tapOn: 'Ask Argus or search'
+- tapOn: 'Past chats'
+- waitForAnimationToEnd
+- takeScreenshot: 13-history-entry
+- extendedWaitUntil:
+    visible: 'Search past chats'
+    timeout: 30000
+- takeScreenshot: 13-past-chats-safe-area
+- tapOn: 'Close'
+- waitForAnimationToEnd
+- takeScreenshot: 13-after-history-close
+- extendedWaitUntil:
+    visible: 'Attach a file'
+    timeout: 30000
+- assertVisible:
+    text: 'Send'
+    enabled: false
+- takeScreenshot: 13-argus
+- tapOn: 'Back'
+- openLink: 'procuremate://inventory/room/${MAESTRO_E2E_ROOM_ID}'
+- runFlow:
+    when:
+      platform: iOS
+      visible: 'Open in .*ProcureMate.*'
+    commands:
+      - tapOn: 'Open'
+- waitForAnimationToEnd
+- takeScreenshot: 02-room-before-assertion
+- extendedWaitUntil:
+    # iOS exposes the row's combined accessibility label; Android may expose
+    # the child name. Require the same exact item name in either representation.
+    visible: 'Mobile E2e Stock(,.*)?'
+    timeout: 30000
+- assertNotVisible: 'Something went wrong'
+- waitForAnimationToEnd
+- takeScreenshot: 02-room-inventory
+- openLink: 'procuremate://inventory/item/${MAESTRO_E2E_ITEM_ID}'
+- runFlow:
+    when:
+      platform: iOS
+      visible: 'Open in .*ProcureMate.*'
+    commands:
+      - tapOn: 'Open'
+- waitForAnimationToEnd
+- takeScreenshot: 03-item-before-assertion
+- extendedWaitUntil:
+    visible: '10 .*on hand'
+    timeout: 30000
+- scrollUntilVisible:
+    element:
+      text: 'Back to inventory'
+    direction: UP
+- waitForAnimationToEnd
+- takeScreenshot: 03-item-detail

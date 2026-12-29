@@ -1,0 +1,760 @@
+{
+  "schema": "counted-evidence-cases-v1",
+  "about": [
+    "Hand-written cases for counted stock evidence (room-catalog-v2's quantity_evidence): each case is one complete semantic-v1 result as the Helper POSTs it to /api/agent/results, already in the form the route stores (strings trimmed, no evidence key).",
+    "helper: the Helper's reply path accepts it. The case becomes the cloud's reply movement, read_movement reads it (ClipMovement and ObservedProduct), movement_candidate turns it into a candidate and build_semantic_result publishes it; the payload must equal the body.",
+    "http: the results route's semanticResultIngestSchema accepts it.",
+    "database: camera_attribution.valid_stock_quantity returns true on the summary buildSemanticResult stores for it.",
+    "When the three verdicts differ, the case says why: review_only when only the Helper and the database refuse it (the route keeps a reading the database leaves for a person, WS8-D7 option A), known_divergence otherwise. Cases whose verdicts agree carry neither.",
+    "agent/tests/test_counted_evidence_cases.py answers the helper column and the Python replica's database column (agent/scripts/reviewer_scorecard.py); apps/web/lib/agent/__tests__/counted-evidence-cases.test.ts answers the http column. agent/scripts/gate_cases_sql.py generates supabase/tests/camera_counted_evidence_cases.test.sql from this file, CI's DB tests (pgTAP) job runs it against every migration, and agent/tests/test_gate_cases_sql.py fails while it is stale. Regenerate it from agent/ with python -B -m scripts.gate_cases_sql.",
+    "The cases are written for the counted reader rule on main (STOCK_QUANTITY_RULE printed-drink-pack-checked-transition-v1). None of them depends on what the recognize route does with a quantity it cannot check, so the keeps-identity rule (WS4-T2) changes no verdict here."
+  ],
+  "authority": {
+    "helper": "agent/procuremate_agent/inference/semantic_observation.py (ObservedProduct.ground_identity, QuantityEvidence.agrees) and agent/procuremate_agent/cloud/semantic_results.py (build_semantic_result)",
+    "http": "apps/web/lib/agent/semantic-result.ts (semanticResultIngestSchema and buildSemanticResult), with apps/web/lib/vision/clip-quantity.ts (measuredStockQuantity, agreesWithStockTransition)",
+    "database": "supabase/migrations/20261013033052_camera_stock_quantity_guard.sql (camera_attribution.valid_stock_quantity and printed_drink_pack_count)"
+  },
+  "cases": [
+    {
+      "id": "individual-counted",
+      "what": "One bottle taken, counted one at a time, with both shelf counts seen.",
+      "body": {
+        "contract": "semantic-v1",
+        "camera_id": "22222222-2222-4222-8222-222222222222",
+        "room_id": "33333333-3333-4333-8333-333333333333",
+        "agent_request_id": "counted-evidence-individual-counted",
+        "captured_at": "2026-10-14T12:00:00.000Z",
+        "config_revision": "counted-evidence-cases",
+        "observation": {
+          "product": {
+            "name": "Water",
+            "brand": "Acme",
+            "variant": "",
+            "size": "",
+            "package_type": "bottle"
+          },
+          "quantity": 1,
+          "quantity_basis": "package_count",
+          "direction": "taken",
+          "model_id": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "policy_id": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+        },
+        "quantity_evidence": {
+          "kind": "individual",
+          "packages_moved": 1,
+          "units_per_package": 1,
+          "label_text": "",
+          "before": 5,
+          "after": 4
+        },
+        "catalog_selection": {
+          "contract": "room-catalog-v1",
+          "snapshot_id": "sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+          "status": "matched",
+          "inventory_item_id": "11111111-1111-4111-8111-111111111111"
+        },
+        "observed_label": {
+          "visible_text": "Acme Water",
+          "identity_readable": true
+        }
+      },
+      "expect": {
+        "helper": true,
+        "http": true,
+        "database": true
+      }
+    },
+    {
+      "id": "individual-shelf-unseen",
+      "what": "One bottle taken while the shelf was not seen, so both shelf counts are null.",
+      "body": {
+        "contract": "semantic-v1",
+        "camera_id": "22222222-2222-4222-8222-222222222222",
+        "room_id": "33333333-3333-4333-8333-333333333333",
+        "agent_request_id": "counted-evidence-individual-shelf-unseen",
+        "captured_at": "2026-10-14T12:00:00.000Z",
+        "config_revision": "counted-evidence-cases",
+        "observation": {
+          "product": {
+            "name": "Water",
+            "brand": "Acme",
+            "variant": "",
+            "size": "",
+            "package_type": "bottle"
+          },
+          "quantity": 1,
+          "quantity_basis": "package_count",
+          "direction": "taken",
+          "model_id": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "policy_id": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+        },
+        "quantity_evidence": {
+          "kind": "individual",
+          "packages_moved": 1,
+          "units_per_package": 1,
+          "label_text": "",
+          "before": null,
+          "after": null
+        },
+        "catalog_selection": {
+          "contract": "room-catalog-v1",
+          "snapshot_id": "sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+          "status": "matched",
+          "inventory_item_id": "11111111-1111-4111-8111-111111111111"
+        },
+        "observed_label": {
+          "visible_text": "Acme Water",
+          "identity_readable": true
+        }
+      },
+      "expect": {
+        "helper": true,
+        "http": true,
+        "database": true
+      }
+    },
+    {
+      "id": "one-shelf-count-missing",
+      "what": "Only the count before the take was seen; the count after it is null.",
+      "body": {
+        "contract": "semantic-v1",
+        "camera_id": "22222222-2222-4222-8222-222222222222",
+        "room_id": "33333333-3333-4333-8333-333333333333",
+        "agent_request_id": "counted-evidence-one-shelf-count-missing",
+        "captured_at": "2026-10-14T12:00:00.000Z",
+        "config_revision": "counted-evidence-cases",
+        "observation": {
+          "product": {
+            "name": "Water",
+            "brand": "Acme",
+            "variant": "",
+            "size": "",
+            "package_type": "bottle"
+          },
+          "quantity": 1,
+          "quantity_basis": "package_count",
+          "direction": "taken",
+          "model_id": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "policy_id": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+        },
+        "quantity_evidence": {
+          "kind": "individual",
+          "packages_moved": 1,
+          "units_per_package": 1,
+          "label_text": "",
+          "before": 5,
+          "after": null
+        },
+        "catalog_selection": {
+          "contract": "room-catalog-v1",
+          "snapshot_id": "sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+          "status": "matched",
+          "inventory_item_id": "11111111-1111-4111-8111-111111111111"
+        },
+        "observed_label": {
+          "visible_text": "Acme Water",
+          "identity_readable": true
+        }
+      },
+      "expect": {
+        "helper": false,
+        "http": false,
+        "database": false
+      }
+    },
+    {
+      "id": "count-moves-the-wrong-way",
+      "what": "A take whose shelf count rises from 4 to 5.",
+      "body": {
+        "contract": "semantic-v1",
+        "camera_id": "22222222-2222-4222-8222-222222222222",
+        "room_id": "33333333-3333-4333-8333-333333333333",
+        "agent_request_id": "counted-evidence-count-moves-the-wrong-way",
+        "captured_at": "2026-10-14T12:00:00.000Z",
+        "config_revision": "counted-evidence-cases",
+        "observation": {
+          "product": {
+            "name": "Water",
+            "brand": "Acme",
+            "variant": "",
+            "size": "",
+            "package_type": "bottle"
+          },
+          "quantity": 1,
+          "quantity_basis": "package_count",
+          "direction": "taken",
+          "model_id": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "policy_id": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+        },
+        "quantity_evidence": {
+          "kind": "individual",
+          "packages_moved": 1,
+          "units_per_package": 1,
+          "label_text": "",
+          "before": 4,
+          "after": 5
+        },
+        "catalog_selection": {
+          "contract": "room-catalog-v1",
+          "snapshot_id": "sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+          "status": "matched",
+          "inventory_item_id": "11111111-1111-4111-8111-111111111111"
+        },
+        "observed_label": {
+          "visible_text": "Acme Water",
+          "identity_readable": true
+        }
+      },
+      "expect": {
+        "helper": false,
+        "http": false,
+        "database": false
+      }
+    },
+    {
+      "id": "individual-with-pack-text",
+      "what": "An individual count that still carries a pack phrase.",
+      "body": {
+        "contract": "semantic-v1",
+        "camera_id": "22222222-2222-4222-8222-222222222222",
+        "room_id": "33333333-3333-4333-8333-333333333333",
+        "agent_request_id": "counted-evidence-individual-with-pack-text",
+        "captured_at": "2026-10-14T12:00:00.000Z",
+        "config_revision": "counted-evidence-cases",
+        "observation": {
+          "product": {
+            "name": "Water",
+            "brand": "Acme",
+            "variant": "",
+            "size": "",
+            "package_type": "bottle"
+          },
+          "quantity": 1,
+          "quantity_basis": "package_count",
+          "direction": "taken",
+          "model_id": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "policy_id": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+        },
+        "quantity_evidence": {
+          "kind": "individual",
+          "packages_moved": 1,
+          "units_per_package": 1,
+          "label_text": "6 PACK",
+          "before": 5,
+          "after": 4
+        },
+        "catalog_selection": {
+          "contract": "room-catalog-v1",
+          "snapshot_id": "sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+          "status": "matched",
+          "inventory_item_id": "11111111-1111-4111-8111-111111111111"
+        },
+        "observed_label": {
+          "visible_text": "Acme Water 6 PACK",
+          "identity_readable": true
+        }
+      },
+      "expect": {
+        "helper": false,
+        "http": false,
+        "database": false
+      }
+    },
+    {
+      "id": "drink-pack",
+      "what": "One sealed 6-pack of bottles added, its count printed on the pack.",
+      "body": {
+        "contract": "semantic-v1",
+        "camera_id": "22222222-2222-4222-8222-222222222222",
+        "room_id": "33333333-3333-4333-8333-333333333333",
+        "agent_request_id": "counted-evidence-drink-pack",
+        "captured_at": "2026-10-14T12:00:00.000Z",
+        "config_revision": "counted-evidence-cases",
+        "observation": {
+          "product": {
+            "name": "Lemon Lime",
+            "brand": "Gatorade",
+            "variant": "",
+            "size": "20 FL OZ",
+            "package_type": "bottle"
+          },
+          "quantity": 6,
+          "quantity_basis": "package_count",
+          "direction": "added",
+          "model_id": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "policy_id": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+        },
+        "quantity_evidence": {
+          "kind": "beverage_pack",
+          "packages_moved": 1,
+          "units_per_package": 6,
+          "label_text": "6 PACK",
+          "before": 0,
+          "after": 6
+        },
+        "catalog_selection": {
+          "contract": "room-catalog-v1",
+          "snapshot_id": "sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+          "status": "matched",
+          "inventory_item_id": "11111111-1111-4111-8111-111111111111"
+        },
+        "observed_label": {
+          "visible_text": "GATORADE LEMON LIME 6 PACK 20 FL OZ",
+          "identity_readable": true
+        }
+      },
+      "expect": {
+        "helper": true,
+        "http": true,
+        "database": true
+      }
+    },
+    {
+      "id": "drink-pack-of-phrase",
+      "what": "A 6-pack whose count is printed as 'pack of 6', with no size and no shelf counts.",
+      "body": {
+        "contract": "semantic-v1",
+        "camera_id": "22222222-2222-4222-8222-222222222222",
+        "room_id": "33333333-3333-4333-8333-333333333333",
+        "agent_request_id": "counted-evidence-drink-pack-of-phrase",
+        "captured_at": "2026-10-14T12:00:00.000Z",
+        "config_revision": "counted-evidence-cases",
+        "observation": {
+          "product": {
+            "name": "Lemon Lime",
+            "brand": "Gatorade",
+            "variant": "",
+            "size": "",
+            "package_type": "bottle"
+          },
+          "quantity": 6,
+          "quantity_basis": "package_count",
+          "direction": "added",
+          "model_id": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "policy_id": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+        },
+        "quantity_evidence": {
+          "kind": "beverage_pack",
+          "packages_moved": 1,
+          "units_per_package": 6,
+          "label_text": "pack of 6",
+          "before": null,
+          "after": null
+        },
+        "catalog_selection": {
+          "contract": "room-catalog-v1",
+          "snapshot_id": "sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+          "status": "matched",
+          "inventory_item_id": "11111111-1111-4111-8111-111111111111"
+        },
+        "observed_label": {
+          "visible_text": "Gatorade Lemon Lime PACK OF 6",
+          "identity_readable": true
+        }
+      },
+      "expect": {
+        "helper": true,
+        "http": true,
+        "database": true
+      }
+    },
+    {
+      "id": "drink-pack-in-a-box",
+      "what": "A drink pack whose inner package is a box, not a bottle, can or carton.",
+      "body": {
+        "contract": "semantic-v1",
+        "camera_id": "22222222-2222-4222-8222-222222222222",
+        "room_id": "33333333-3333-4333-8333-333333333333",
+        "agent_request_id": "counted-evidence-drink-pack-in-a-box",
+        "captured_at": "2026-10-14T12:00:00.000Z",
+        "config_revision": "counted-evidence-cases",
+        "observation": {
+          "product": {
+            "name": "Lemon Lime",
+            "brand": "Gatorade",
+            "variant": "",
+            "size": "20 FL OZ",
+            "package_type": "box"
+          },
+          "quantity": 6,
+          "quantity_basis": "package_count",
+          "direction": "added",
+          "model_id": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "policy_id": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+        },
+        "quantity_evidence": {
+          "kind": "beverage_pack",
+          "packages_moved": 1,
+          "units_per_package": 6,
+          "label_text": "6 PACK",
+          "before": 0,
+          "after": 6
+        },
+        "catalog_selection": {
+          "contract": "room-catalog-v1",
+          "snapshot_id": "sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+          "status": "matched",
+          "inventory_item_id": "11111111-1111-4111-8111-111111111111"
+        },
+        "observed_label": {
+          "visible_text": "GATORADE LEMON LIME 6 PACK 20 FL OZ",
+          "identity_readable": true
+        }
+      },
+      "expect": {
+        "helper": false,
+        "http": false,
+        "database": false
+      }
+    },
+    {
+      "id": "drink-pack-count-not-printed",
+      "what": "A drink pack whose label text is the drink's size, not a printed pack count.",
+      "body": {
+        "contract": "semantic-v1",
+        "camera_id": "22222222-2222-4222-8222-222222222222",
+        "room_id": "33333333-3333-4333-8333-333333333333",
+        "agent_request_id": "counted-evidence-drink-pack-count-not-printed",
+        "captured_at": "2026-10-14T12:00:00.000Z",
+        "config_revision": "counted-evidence-cases",
+        "observation": {
+          "product": {
+            "name": "Lemon Lime",
+            "brand": "Gatorade",
+            "variant": "",
+            "size": "20 FL OZ",
+            "package_type": "bottle"
+          },
+          "quantity": 6,
+          "quantity_basis": "package_count",
+          "direction": "added",
+          "model_id": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "policy_id": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+        },
+        "quantity_evidence": {
+          "kind": "beverage_pack",
+          "packages_moved": 1,
+          "units_per_package": 6,
+          "label_text": "20 FL OZ",
+          "before": 0,
+          "after": 6
+        },
+        "catalog_selection": {
+          "contract": "room-catalog-v1",
+          "snapshot_id": "sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+          "status": "matched",
+          "inventory_item_id": "11111111-1111-4111-8111-111111111111"
+        },
+        "observed_label": {
+          "visible_text": "GATORADE LEMON LIME 6 PACK 20 FL OZ",
+          "identity_readable": true
+        }
+      },
+      "expect": {
+        "helper": true,
+        "http": false,
+        "database": false
+      },
+      "known_divergence": "The Helper does not re-read the printed pack count. It only publishes counted evidence the recognize route already passed through normalizeStockQuantity, which requires that count (apps/web/lib/vision/room-product-recognition.ts, parseCatalogClipReading)."
+    },
+    {
+      "id": "name-not-on-label",
+      "what": "The product name is not in the label transcript.",
+      "body": {
+        "contract": "semantic-v1",
+        "camera_id": "22222222-2222-4222-8222-222222222222",
+        "room_id": "33333333-3333-4333-8333-333333333333",
+        "agent_request_id": "counted-evidence-name-not-on-label",
+        "captured_at": "2026-10-14T12:00:00.000Z",
+        "config_revision": "counted-evidence-cases",
+        "observation": {
+          "product": {
+            "name": "Sparkling Water",
+            "brand": "Acme",
+            "variant": "",
+            "size": "",
+            "package_type": "bottle"
+          },
+          "quantity": 1,
+          "quantity_basis": "package_count",
+          "direction": "taken",
+          "model_id": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "policy_id": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+        },
+        "quantity_evidence": {
+          "kind": "individual",
+          "packages_moved": 1,
+          "units_per_package": 1,
+          "label_text": "",
+          "before": 5,
+          "after": 4
+        },
+        "catalog_selection": {
+          "contract": "room-catalog-v1",
+          "snapshot_id": "sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+          "status": "matched",
+          "inventory_item_id": "11111111-1111-4111-8111-111111111111"
+        },
+        "observed_label": {
+          "visible_text": "Acme Water",
+          "identity_readable": true
+        }
+      },
+      "expect": {
+        "helper": false,
+        "http": true,
+        "database": false
+      },
+      "review_only": "The Helper never sends a product field its label transcript lacks (ObservedProduct.ground_identity). The route keeps such a reading; the database leaves it for a person (needs_review) and never applies it automatically. Whether the route should refuse it instead is WS8-D7, answered A: keep it as a review card."
+    },
+    {
+      "id": "brand-not-on-label",
+      "what": "The brand is not in the label transcript.",
+      "body": {
+        "contract": "semantic-v1",
+        "camera_id": "22222222-2222-4222-8222-222222222222",
+        "room_id": "33333333-3333-4333-8333-333333333333",
+        "agent_request_id": "counted-evidence-brand-not-on-label",
+        "captured_at": "2026-10-14T12:00:00.000Z",
+        "config_revision": "counted-evidence-cases",
+        "observation": {
+          "product": {
+            "name": "Water",
+            "brand": "Bubbly",
+            "variant": "",
+            "size": "",
+            "package_type": "bottle"
+          },
+          "quantity": 1,
+          "quantity_basis": "package_count",
+          "direction": "taken",
+          "model_id": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "policy_id": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+        },
+        "quantity_evidence": {
+          "kind": "individual",
+          "packages_moved": 1,
+          "units_per_package": 1,
+          "label_text": "",
+          "before": 5,
+          "after": 4
+        },
+        "catalog_selection": {
+          "contract": "room-catalog-v1",
+          "snapshot_id": "sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+          "status": "matched",
+          "inventory_item_id": "11111111-1111-4111-8111-111111111111"
+        },
+        "observed_label": {
+          "visible_text": "Acme Water",
+          "identity_readable": true
+        }
+      },
+      "expect": {
+        "helper": false,
+        "http": true,
+        "database": false
+      },
+      "review_only": "The Helper never sends a product field its label transcript lacks (ObservedProduct.ground_identity). The route keeps such a reading; the database leaves it for a person (needs_review) and never applies it automatically. Whether the route should refuse it instead is WS8-D7, answered A: keep it as a review card."
+    },
+    {
+      "id": "variant-not-on-label",
+      "what": "The variant is not in the label transcript.",
+      "body": {
+        "contract": "semantic-v1",
+        "camera_id": "22222222-2222-4222-8222-222222222222",
+        "room_id": "33333333-3333-4333-8333-333333333333",
+        "agent_request_id": "counted-evidence-variant-not-on-label",
+        "captured_at": "2026-10-14T12:00:00.000Z",
+        "config_revision": "counted-evidence-cases",
+        "observation": {
+          "product": {
+            "name": "Water",
+            "brand": "Acme",
+            "variant": "Lime",
+            "size": "",
+            "package_type": "bottle"
+          },
+          "quantity": 1,
+          "quantity_basis": "package_count",
+          "direction": "taken",
+          "model_id": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "policy_id": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+        },
+        "quantity_evidence": {
+          "kind": "individual",
+          "packages_moved": 1,
+          "units_per_package": 1,
+          "label_text": "",
+          "before": 5,
+          "after": 4
+        },
+        "catalog_selection": {
+          "contract": "room-catalog-v1",
+          "snapshot_id": "sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+          "status": "matched",
+          "inventory_item_id": "11111111-1111-4111-8111-111111111111"
+        },
+        "observed_label": {
+          "visible_text": "Acme Water",
+          "identity_readable": true
+        }
+      },
+      "expect": {
+        "helper": false,
+        "http": true,
+        "database": false
+      },
+      "review_only": "The Helper never sends a product field its label transcript lacks (ObservedProduct.ground_identity). The route keeps such a reading; the database leaves it for a person (needs_review) and never applies it automatically. Whether the route should refuse it instead is WS8-D7, answered A: keep it as a review card."
+    },
+    {
+      "id": "size-not-on-label",
+      "what": "The size is not in the label transcript.",
+      "body": {
+        "contract": "semantic-v1",
+        "camera_id": "22222222-2222-4222-8222-222222222222",
+        "room_id": "33333333-3333-4333-8333-333333333333",
+        "agent_request_id": "counted-evidence-size-not-on-label",
+        "captured_at": "2026-10-14T12:00:00.000Z",
+        "config_revision": "counted-evidence-cases",
+        "observation": {
+          "product": {
+            "name": "Water",
+            "brand": "Acme",
+            "variant": "",
+            "size": "500 ml",
+            "package_type": "bottle"
+          },
+          "quantity": 1,
+          "quantity_basis": "package_count",
+          "direction": "taken",
+          "model_id": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "policy_id": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+        },
+        "quantity_evidence": {
+          "kind": "individual",
+          "packages_moved": 1,
+          "units_per_package": 1,
+          "label_text": "",
+          "before": 5,
+          "after": 4
+        },
+        "catalog_selection": {
+          "contract": "room-catalog-v1",
+          "snapshot_id": "sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+          "status": "matched",
+          "inventory_item_id": "11111111-1111-4111-8111-111111111111"
+        },
+        "observed_label": {
+          "visible_text": "Acme Water",
+          "identity_readable": true
+        }
+      },
+      "expect": {
+        "helper": false,
+        "http": true,
+        "database": false
+      },
+      "review_only": "The Helper never sends a product field its label transcript lacks (ObservedProduct.ground_identity). The route keeps such a reading; the database leaves it for a person (needs_review) and never applies it automatically. Whether the route should refuse it instead is WS8-D7, answered A: keep it as a review card."
+    },
+    {
+      "id": "fullwidth-size-on-label",
+      "what": "The size is printed in fullwidth digits and letters, which NFKC folds.",
+      "body": {
+        "contract": "semantic-v1",
+        "camera_id": "22222222-2222-4222-8222-222222222222",
+        "room_id": "33333333-3333-4333-8333-333333333333",
+        "agent_request_id": "counted-evidence-fullwidth-size-on-label",
+        "captured_at": "2026-10-14T12:00:00.000Z",
+        "config_revision": "counted-evidence-cases",
+        "observation": {
+          "product": {
+            "name": "Water",
+            "brand": "Acme",
+            "variant": "",
+            "size": "500ml",
+            "package_type": "bottle"
+          },
+          "quantity": 1,
+          "quantity_basis": "package_count",
+          "direction": "taken",
+          "model_id": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "policy_id": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+        },
+        "quantity_evidence": {
+          "kind": "individual",
+          "packages_moved": 1,
+          "units_per_package": 1,
+          "label_text": "",
+          "before": 5,
+          "after": 4
+        },
+        "catalog_selection": {
+          "contract": "room-catalog-v1",
+          "snapshot_id": "sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+          "status": "matched",
+          "inventory_item_id": "11111111-1111-4111-8111-111111111111"
+        },
+        "observed_label": {
+          "visible_text": "Acme Water ５００ｍｌ",
+          "identity_readable": true
+        }
+      },
+      "expect": {
+        "helper": true,
+        "http": true,
+        "database": true
+      }
+    },
+    {
+      "id": "eszett-on-label",
+      "what": "The name is spelled with ss while the label prints the German sharp s.",
+      "body": {
+        "contract": "semantic-v1",
+        "camera_id": "22222222-2222-4222-8222-222222222222",
+        "room_id": "33333333-3333-4333-8333-333333333333",
+        "agent_request_id": "counted-evidence-eszett-on-label",
+        "captured_at": "2026-10-14T12:00:00.000Z",
+        "config_revision": "counted-evidence-cases",
+        "observation": {
+          "product": {
+            "name": "Weissbier",
+            "brand": "Acme",
+            "variant": "",
+            "size": "",
+            "package_type": "bottle"
+          },
+          "quantity": 1,
+          "quantity_basis": "package_count",
+          "direction": "taken",
+          "model_id": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "policy_id": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+        },
+        "quantity_evidence": {
+          "kind": "individual",
+          "packages_moved": 1,
+          "units_per_package": 1,
+          "label_text": "",
+          "before": 5,
+          "after": 4
+        },
+        "catalog_selection": {
+          "contract": "room-catalog-v1",
+          "snapshot_id": "sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+          "status": "matched",
+          "inventory_item_id": "11111111-1111-4111-8111-111111111111"
+        },
+        "observed_label": {
+          "visible_text": "Acme Weißbier",
+          "identity_readable": true
+        }
+      },
+      "expect": {
+        "helper": true,
+        "http": true,
+        "database": false
+      },
+      "known_divergence": "The Helper folds case with Python casefold, which turns ß into ss. The database's lower() keeps ß. The route keeps the reading and the database leaves it for a person (needs_review)."
+    }
+  ]
+}

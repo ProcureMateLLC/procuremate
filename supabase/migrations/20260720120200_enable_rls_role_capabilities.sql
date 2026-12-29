@@ -1,0 +1,20 @@
+-- 20260720120200_enable_rls_role_capabilities.sql
+-- SECURITY: enable RLS on public.role_capabilities explicitly.
+--
+-- role_capabilities (0029) is the source of truth for what each role may do; the
+-- role_capabilities_select policy (0033) grants authenticated SELECT and nothing
+-- else, so writes should be denied to everyone but the service role. BUT 0029
+-- never ran `enable row level security` on the table — on prod the out-of-band
+-- `ensure_rls` event trigger (documented in 0010 as template drift, deliberately
+-- NOT reproduced in the repo) auto-enabled it, so prod is safe. On any database
+-- built purely from these migrations (a fresh `supabase db reset`, a CI migration
+-- check, a preview branch), the trigger is absent, RLS on role_capabilities stays
+-- OFF, and the table's default table-level grants take over — which include
+-- anon INSERT/UPDATE/DELETE. That is a privilege-escalation hole: an anonymous
+-- caller could rewrite the capability matrix.
+--
+-- Fix it the way every other table is handled — explicitly — so the repo no longer
+-- depends on the prod-only trigger for this table's protection. Idempotent and a
+-- no-op on prod (already enabled). The existing role_capabilities_select policy
+-- then governs reads; writes fall through to no policy = denied.
+alter table public.role_capabilities enable row level security;

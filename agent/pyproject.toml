@@ -1,0 +1,80 @@
+[project]
+name = "procuremate-agent"
+dynamic = ["version"]
+description = "ProcureMate on-site camera agent — discovery + ONVIF + inference"
+requires-python = ">=3.10,<3.13"
+dependencies = [
+    "ifaddr>=0.2,<1",
+    "pydantic>=2.6,<3",
+    "WSDiscovery>=2.0.0",
+    "onvif-zeep>=0.2.12",
+    "opencv-python-headless>=4.9,<5",
+    # Intel macOS wheels from 4.13.0.90 on ship without FFmpeg, and every camera
+    # opens through CAP_FFMPEG. 4.12.0.88 is the last Intel wheel with it (it
+    # needs numpy<2.3); requirements-macos-x64.lock carries it. Unpin only for
+    # an Intel wheel whose build information says FFMPEG: YES.
+    "opencv-python-headless==4.12.0.88; sys_platform == 'darwin' and platform_machine == 'x86_64'",
+    "keyring>=24",
+    # 49+ removed Intel macOS wheels. Setup uses only P-256 certificate
+    # generation; TLS itself is Python ssl. Both macOS locks keep this build.
+    "cryptography==48.0.1; sys_platform == 'darwin'",
+    "cryptography==50.0.1; sys_platform != 'darwin'",
+    # Runs the bundled MediaPipe palm detector. Product recognition runs in
+    # the cloud; this runtime never downloads product model artifacts.
+    # ONNX Runtime stopped publishing Intel macOS wheels after 1.23.2. Pin the
+    # last universal2 build we validated so both macOS locks stay installable
+    # and identical; Windows/Linux can continue taking fixes.
+    "onnxruntime==1.22.1; sys_platform == 'darwin'",
+    "onnxruntime>=1.17,<2; sys_platform != 'darwin'",
+]
+
+[project.scripts]
+procuremate-agent = "procuremate_agent.main:main"
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.0",
+    "ruff>=0.4",
+    "mypy>=1.9",
+    "numpy>=1.24",  # test-only: synthetic frames in the event/eval tests (else only transitively via cv2)
+]
+# Build-time only: the release workflow bundles the agent into a onefile binary.
+# Declared here (rather than floating in CI) so PyInstaller is pinned + hashed in
+# the generated per-OS lockfiles alongside the runtime deps.
+build = ["pyinstaller>=6,<7"]
+
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+include = ["procuremate_agent*"]
+
+[tool.setuptools.package-data]
+procuremate_agent = ["bridge/assets/*", "inference/assets/*"]
+
+[tool.setuptools.dynamic]
+version = { attr = "procuremate_agent.version.__version__" }
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B"]
+
+[tool.mypy]
+python_version = "3.12"
+strict = true
+warn_unused_ignores = true
+disallow_untyped_defs = true
+# Third-party stubs are incomplete for these; allow untyped imports from them only.
+[[tool.mypy.overrides]]
+module = [
+    "wsdiscovery.*",
+    "onvif.*",
+    "cv2.*",
+    "keyring.*",
+    "onnxruntime.*",
+]
+ignore_missing_imports = true

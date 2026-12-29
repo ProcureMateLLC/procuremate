@@ -1,0 +1,26 @@
+{
+  "generated_from": "apps/web/lib/vision/clip-recognition-variants.ts (CLIP_POLICY_VARIANTS)",
+  "regenerate": "npm --workspace @procuremate/web run contract:clip",
+  "variants": [
+    {
+      "name": "mirror-rule",
+      "fixture": "mirror-rule.json",
+      "sha256": "218eaf82259a320df96c41bc71d0d497af8c16b3cd68b23b4aae50f707f27b90"
+    },
+    {
+      "name": "reach-window-hint",
+      "fixture": "reach-window-hint.json",
+      "sha256": "92363ddb4af2992afb3fb0c0decdfec7438fb53f4e9306f93fa7613545204ef8"
+    },
+    {
+      "name": "reasoning-effort-medium",
+      "fixture": "reasoning-effort-medium.json",
+      "sha256": "7585f627bcd824ed1123ac6303d6fbd6bd04f2b795d1e94831b6cd3475c89aba"
+    },
+    {
+      "name": "reasoning-effort-high",
+      "fixture": "reasoning-effort-high.json",
+      "sha256": "81c6b5cb60222940827583a767cff93eba8dd72959d6cf084e7aac5efad5b43a"
+    }
+  ]
+}

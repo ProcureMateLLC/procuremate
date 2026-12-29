@@ -1,0 +1,32 @@
+# The Scan tab up to the point a real camera is required.
+#
+# An emulator has no shelf to photograph, so this deliberately stops at the
+# capture button rather than faking one: what it proves is that the room list
+# loads from the live API, that a room can be chosen, and that capture is
+# correctly refused until one is. Everything past the shutter is on the
+# physical-device checklist in ../README.md.
+appId: ${MAESTRO_APP_ID}
+---
+- runFlow: ../subflows/sign-in.yaml
+
+- tapOn: 'Scan'
+- extendedWaitUntil:
+    visible: 'Choose a room'
+    timeout: 20000
+- assertVisible: 'Capture shelf'
+- tapOn: 'Choose a room'
+- extendedWaitUntil:
+    visible: '.*Mobile E2E room'
+    timeout: 20000
+
+# The rooms come from /api/mobile/locations. An empty or errored list renders one
+# of these instead, and either is a genuine failure of the read path.
+- assertNotVisible: 'Rooms are unavailable'
+- assertNotVisible: 'No room to scan into'
+
+# Reserved rooms are excluded server-side by `canCapture`, so a capture can never
+# be filed against Unassigned.
+- assertNotVisible: 'Unassigned'
+- tapOn: '.*Mobile E2E room'
+- assertNotVisible: 'Room \(required\)'
+- assertVisible: 'Point at your supplies. Barcodes are detected automatically.'

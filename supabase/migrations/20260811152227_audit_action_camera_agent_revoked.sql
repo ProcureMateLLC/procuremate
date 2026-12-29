@@ -1,0 +1,11 @@
+-- 20260811152227_audit_action_camera_agent_revoked.sql
+--
+-- Revoking a Camera Helper invalidates a long-lived credential for the whole
+-- organization, so it belongs in the audit trail next to 'camera_deleted'.
+--
+-- Its own migration because `alter type ... add value` cannot be followed by a
+-- use of the new value in the same transaction — the same reason
+-- 20260801205516 stands alone.
+--
+-- Note the type is `audit_action_t`, not `audit_action`.
+alter type public.audit_action_t add value if not exists 'camera_agent_revoked';

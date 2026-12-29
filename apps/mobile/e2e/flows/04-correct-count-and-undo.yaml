@@ -1,0 +1,40 @@
+# Writes only the dedicated fixture described in ../README.md. The exact name
+# and baseline assertions fail before a write if the fixture is misconfigured.
+appId: ${MAESTRO_APP_ID}
+---
+- runFlow: ../subflows/sign-in.yaml
+- openLink: 'procuremate://inventory/item/${MAESTRO_E2E_ITEM_ID}'
+- extendedWaitUntil:
+    visible: 'Mobile E2e Stock'
+    timeout: 20000
+- assertVisible: 'Mobile E2E room.*'
+- assertVisible: '10 .*on hand'
+- tapOn: 'Count on hand for Mobile E2e Stock'
+- eraseText
+- inputText: '11'
+- hideKeyboard
+- tapOn: 'Save count'
+- extendedWaitUntil:
+    visible: '11 .*on hand'
+    timeout: 20000
+- assertVisible: 'Count saved'
+# The newest undoable entry is the count just saved. Older entries are below it.
+- scrollUntilVisible:
+    element:
+      text: 'Undo this change'
+      index: 0
+    direction: DOWN
+- tapOn:
+    text: 'Undo this change'
+    index: 0
+- scrollUntilVisible:
+    element: '10 .*on hand'
+    direction: UP
+    timeout: 20000
+# A fresh signed-in launch must read the restored value from the API.
+- stopApp
+- launchApp
+- openLink: 'procuremate://inventory/item/${MAESTRO_E2E_ITEM_ID}'
+- extendedWaitUntil:
+    visible: '10 .*on hand'
+    timeout: 20000

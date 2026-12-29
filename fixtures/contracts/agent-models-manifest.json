@@ -1,0 +1,10 @@
+{
+  "ok": true,
+  "data": {
+    "schema_version": 5,
+    "required_roles": [],
+    "recognition": { "mode": "cloud" },
+    "artifacts": [],
+    "unavailable_roles": []
+  }
+}

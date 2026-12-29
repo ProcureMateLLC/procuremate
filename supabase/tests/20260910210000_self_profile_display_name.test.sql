@@ -1,0 +1,40 @@
+\i supabase/tests/setup.sql
+begin;
+select plan(14);
+do $$
+declare v_org uuid; v_owner uuid; v_other uuid; v_other_owner uuid; v_staff uuid := gen_random_uuid();
+begin
+  select org_id,user_id into v_org,v_owner from test_make_org('SelfNameA');
+  select org_id,user_id into v_other,v_other_owner from test_make_org('SelfNameB');
+  insert into auth.users(id,email) values(v_staff,'self-name-staff@example.test');
+  insert into users(id,organization_id,email,name,role) values(v_staff,v_org,'self-name-staff@example.test','Before','staff');
+  perform set_config('test.name.staff',v_staff::text,true);
+  perform set_config('test.name.owner',v_owner::text,true);
+  perform set_config('test.name.other',v_other_owner::text,true);
+  perform set_config('test.name.org',v_org::text,true);
+end $$;
+select ok(not has_function_privilege('anon','public.update_own_display_name(text)','execute'),'Anonymous cannot execute the name update');
+select test_set_auth_uid(current_setting('test.name.staff')::uuid);
+select is(update_own_display_name('  Alex Stone  '),'Alex Stone','Staff can update their own trimmed canonical name');
+select is(update_own_display_name('Alex Stone'),'Alex Stone','Repeating the same assignment is safe');
+select is((select name from users where id=current_setting('test.name.staff')::uuid),'Alex Stone','Canonical public user name persisted');
+select is((select role::text from users where id=current_setting('test.name.staff')::uuid),'staff','Name update cannot promote staff');
+select is((select organization_id::text from users where id=current_setting('test.name.staff')::uuid),current_setting('test.name.org'),'Name update cannot move tenant');
+select is((select name from users where id=current_setting('test.name.owner')::uuid),'Test','Same-tenant teammate name is untouched');
+select throws_ok($$select update_own_display_name('   ')$$,'P0001','invalid: name must contain 1 to 120 characters','Blank name rejected');
+select throws_ok($$select update_own_display_name(repeat('x',121))$$,'P0001','invalid: name must contain 1 to 120 characters','Oversized name rejected');
+select throws_ok($$select update_own_display_name(null)$$,'P0001','invalid: name must contain 1 to 120 characters','Null name rejected');
+select test_set_auth_uid(current_setting('test.name.owner')::uuid);
+select is(update_own_display_name('Owner name'),'Owner name','Owner self edit uses the same canonical writer');
+select test_set_auth_uid(current_setting('test.name.other')::uuid);
+select is((select name from users where id=current_setting('test.name.other')::uuid),'Test','Other tenant name is untouched');
+reset role;
+update users set removed_at=now() where id=current_setting('test.name.staff')::uuid;
+select test_set_auth_uid(current_setting('test.name.staff')::uuid);
+select throws_ok($$select update_own_display_name('Removed')$$,'P0001','forbidden: active workspace membership required','Removed membership cannot update its name');
+reset role;
+select set_config('request.jwt.claim.sub','',true);
+select set_config('request.jwt.claims','{}',true);
+select throws_ok($$select update_own_display_name('Anonymous')$$,'P0001','unauthorized','Missing identity fails inside the function too');
+select * from finish();
+rollback;

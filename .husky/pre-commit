@@ -1,0 +1,13 @@
+npx lint-staged --max-arg-length 6000
+
+# Secret scanning — local replacement for GitHub Secret Protection (GHAS),
+# which we disabled to stop the per-active-committer billing. Scans ONLY the
+# staged diff, so it's fast and never touches history. If gitleaks isn't
+# installed it warns and lets the commit through (CI is the hard gate).
+if command -v gitleaks >/dev/null 2>&1; then
+  gitleaks protect --staged --redact --no-banner
+else
+  echo "⚠ gitleaks not installed — skipping local secret scan."
+  echo "  Install (Windows): winget install gitleaks   — or:  scoop install gitleaks"
+  echo "  Install (macOS):   brew install gitleaks"
+fi

@@ -1,0 +1,11 @@
+# Signing in is the gate every other flow depends on, so it is its own check:
+# when this fails, the failures below it are noise rather than findings.
+appId: ${MAESTRO_APP_ID}
+---
+- runFlow: ../subflows/sign-in.yaml
+
+# Landing on the tab bar is the proof: the bootstrap call returned an org, a
+# role, and a capability set, so the session is real and not just a stored token.
+- assertVisible: 'Track(, [0-9]+ to review)?'
+- assertVisible: 'Scan'
+- assertVisible: 'Buy'

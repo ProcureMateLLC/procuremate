@@ -1,0 +1,73 @@
+{
+  "name": "procuremate",
+  "version": "0.1.0",
+  "private": true,
+  "description": "ProcureMate: camera-based inventory tracking for shelters, clinics, food banks and stockrooms.",
+  "workspaces": [
+    "apps/web",
+    "apps/mobile",
+    "apps/desktop",
+    "packages/shared-types"
+  ],
+  "scripts": {
+    "dev": "npm --workspace @procuremate/web run dev",
+    "build": "npm --workspace @procuremate/web run build",
+    "start": "npm --workspace @procuremate/web run start",
+    "desktop:dev": "npm --workspace @procuremate/desktop run dev",
+    "desktop:build": "npm --workspace @procuremate/desktop run build",
+    "lint": "npm --workspaces --if-present run lint",
+    "typecheck": "npm --workspaces --if-present run typecheck",
+    "test": "npm --workspaces --if-present run test",
+    "format": "prettier --write \"**/*.{ts,tsx,js,jsx,mjs,json,md}\"",
+    "format:check": "prettier --check \"**/*.{ts,tsx,js,jsx,mjs,json,md}\"",
+    "db:test": "node scripts/db-test.mjs",
+    "db:types": "supabase gen types typescript --local > packages/shared-types/src/database.types.ts",
+    "prepare": "husky",
+    "test:dependency-compat": "node --test packages/decode-uri-component-compat/index.test.cjs scripts/expo-zod-compat.test.cjs"
+  },
+  "dependencies": {
+    "decode-uri-component": "file:./packages/decode-uri-component-compat",
+    "react-is": "^19.2.8"
+  },
+  "devDependencies": {
+    "@commitlint/cli": "^21.2.1",
+    "@commitlint/config-conventional": "^21.2.0",
+    "husky": "^9.1.6",
+    "lint-staged": "^17.3.0",
+    "prettier": "^3.9.6",
+    "prettier-plugin-tailwindcss": "^0.8.1",
+    "typescript": "^5.6.3"
+  },
+  "engines": {
+    "node": "24.x"
+  },
+  "overrides": {
+    "react": "19.2.3",
+    "react-dom": "19.2.3",
+    "serialize-javascript": "^7.0.5",
+    "@rollup/plugin-terser": "^1.0.0",
+    "tar": "^7.5.15",
+    "postcss": "^8.5.15",
+    "fast-uri": "^3.1.5",
+    "@tootallnate/once": "^2.0.0",
+    "@babel/core": "^7.29.6",
+    "replace": {
+      "minimatch": "3.1.5"
+    },
+    "webpack-bundle-analyzer": {
+      "ws": "^7.5.11"
+    },
+    "postcss-selector-parser": "^7.1.7",
+    "http-cache-semantics": "^4.3.0",
+    "query-string": {
+      "decode-uri-component": "1.0.0"
+    },
+    "@expo/cli@57.0.32": {
+      "zod": "4.6.7"
+    }
+  },
+  "lint-staged": {
+    "*.{ts,tsx,js,jsx,mjs,json,md}": "prettier --write",
+    "apps/web/**/*.{ts,tsx}": "npm --workspace @procuremate/web exec -- eslint --fix"
+  }
+}

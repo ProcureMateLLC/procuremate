@@ -1,0 +1,1258 @@
+{
+  "schema": "catalog-gate-cases-v1",
+  "about": [
+    "These are legacy room-catalog-v1 suggestion cases without quantity_evidence. The current SQL retains this path; counted v2 automatic writes are covered separately by camera_stock_quantity and camera_semantic_concurrency tests. These cases and frozen visual receipts do not authorize the counted policy.",
+    "The suggestion path is unchanged in 20261024010000_camera_new_product_intake.sql. Automatic new-product creation runs after that stamp and is outside this review-path replica; camera_new_product and camera_new_product_concurrency pgTAP tests cover its stock writes.",
+    "Hand-written cases for the room-catalog suggestion gate: when a camera reading's catalog choice becomes a one-tap suggestion.",
+    "Each gate case builds one room from the defaults below, changed only where the case says, and names the code each unit rule gives. A case's selected_row object is merged over the default row; selected_row null means the selection names an id no row has. A case's selection replaces the default selection whole.",
+    "G1 means the suggestion survives: pending_deltas[0].suggested_inventory_item_id is the selected row. Every other code means no suggestion. When several conditions fail, the code is the first that fails in the order agent/scripts/reviewer_scorecard.py documents.",
+    "Text cases give camera_product_text (rule 155026) and the unit key under each synonym rule (synonyms-v1, synonyms-v2) for one input: they name the key rules only. Gate cases name all four gate rules; room-unit-v1 keys units as synonyms-v2 does, so the database checks synonyms-v2's key.",
+    "agent/tests/test_reviewer_scorecard.py replays every case through the Python replica. agent/scripts/gate_cases_sql.py generates supabase/tests/camera_unit_gate_cases.test.sql from this file, and agent/tests/test_gate_cases_sql.py fails while that file is stale; a case with replica_only set cannot be built in the database, for the reason it gives, and one with database_setup needs that step first. A case marked locale_sensitive depends on how the database's character type treats non-ASCII text; the generated pgTAP pins them against CI's C.UTF-8 database, and production's own locale is unverified.",
+    "The cases extend the gate cases of supabase/tests/camera_room_catalog_review.test.sql, whose expectations the replica also meets.",
+    "Since 20261023090000 (PM-514) a not_on_list answer may be filled from a name a person taught (G13 alias_matched), under room-unit-v1 only. A case's taught list gives the organization's names for the reading's label: selected (taught by a review, leading to the selected row's product), selected_by_hand (the same product, entered by hand) or elsewhere (a product no room row of the case stocks). observed_name is the observed product's name; the label is Visible brand <name> Brown."
+  ],
+  "authority": {
+    "gate": "supabase/migrations/20261012180000_camera_room_unit_gate_add_from_reading.sql:133-211",
+    "text": "supabase/migrations/20260903032843_camera_semantic_product_gate.sql:8-13",
+    "taught": "supabase/migrations/20261023090000_camera_review_teaches_room_catalog.sql"
+  },
+  "profiles": {
+    "155026": {
+      "status": "deployed by 20261006155026; replaced by 20261009141116 (synonyms-v1). The automatic, accepted-policy branch still compares units this way (D3c).",
+      "unit_key": "public.camera_product_text: NFKC, each [[:space:]]+ run to one space, btrim, lower. No plural or synonym is folded.",
+      "folds": {}
+    },
+    "synonyms-v1": {
+      "status": "deployed by 20261009141116 (PR-4; D2 and D3, decided 2026-10-08) as camera_attribution.camera_unit_key, for the room-catalog suggestion and the unaccepted reading's suggestion; replaced by 20261011160123 (synonyms-v2)",
+      "unit_key": "camera_product_text, then only the true unit synonyms below. case and pack are not folded, and canonical each still matches no other package type (D3).",
+      "folds": {
+        "each": ["ea", "unit", "units", "pc", "pcs", "piece", "pieces"],
+        "bottle": ["bottles", "btl", "btls"],
+        "box": ["boxes", "bx"],
+        "can": ["cans"],
+        "carton": ["cartons", "ctn"],
+        "jar": ["jars"],
+        "bag": ["bags"],
+        "packet": ["packets", "pkt", "pkts"]
+      }
+    },
+    "synonyms-v2": {
+      "status": "deployed by 20261011160123 (D3d, decided 2026-10-11) as camera_attribution.camera_unit_key, for the room-catalog suggestion and the unaccepted reading's suggestion, which now key the observed package as well as the room's units; replaced by 20261012180000 (room-unit-v1), which keys units the same way",
+      "unit_key": "synonyms-v1, then one container class: a jar keys as a bottle, so jar and jars fold to bottle on the reading's side and the room's alike. Every other package word keeps its own key, case and pack are not folded, and canonical each still matches no other package type (D3).",
+      "folds": {
+        "each": ["ea", "unit", "units", "pc", "pcs", "piece", "pieces"],
+        "bottle": ["bottles", "btl", "btls", "jar", "jars"],
+        "box": ["boxes", "bx"],
+        "can": ["cans"],
+        "carton": ["cartons", "ctn"],
+        "bag": ["bags"],
+        "packet": ["packets", "pkt", "pkts"]
+      }
+    },
+    "room-unit-v1": {
+      "status": "deployed by 20261012180000 (CAT-1, decided 2026-10-12): the gate compares the reading's package with the room item's effective unit, its room unit when set (btrim of spaces), else the canonical unit, and stamps the first check that fails",
+      "unit_key": "synonyms-v2's key",
+      "folds": {
+        "each": ["ea", "unit", "units", "pc", "pcs", "piece", "pieces"],
+        "bottle": ["bottles", "btl", "btls", "jar", "jars"],
+        "box": ["boxes", "bx"],
+        "can": ["cans"],
+        "carton": ["cartons", "ctn"],
+        "bag": ["bags"],
+        "packet": ["packets", "pkt", "pkts"]
+      }
+    }
+  },
+  "codes": {
+    "G0": "not_matched",
+    "G1": "survives",
+    "G2": "unit_mismatch",
+    "G3": "room_unit_mismatch",
+    "G4": "duplicate_active_row",
+    "G5": "truncated",
+    "G6": "snapshot_changed",
+    "G7": "no_canonical",
+    "G8": "out_of_range",
+    "G9": "not_in_catalog",
+    "G10": "malformed_selection",
+    "G11": "demoted_by_route",
+    "G12": "row_removed_or_other_room",
+    "G13": "alias_matched"
+  },
+  "placeholders": {
+    "{{snapshot}}": "the room's current room_product_catalog snapshot_id",
+    "{{stale_snapshot}}": "a well-formed snapshot_id that is not the room's",
+    "{{item}}": "the selected row's id in lowercase, or an id no row has when selected_row is null",
+    "{{ITEM}}": "the same id in uppercase"
+  },
+  "defaults": {
+    "selection": {
+      "contract": "room-catalog-v1",
+      "snapshot_id": "{{snapshot}}",
+      "status": "matched",
+      "inventory_item_id": "{{item}}"
+    },
+    "selected_row": {
+      "organization": "same",
+      "room": "same",
+      "removed": false,
+      "canonical_unit": "bottle",
+      "room_unit": null,
+      "quantity_on_hand": 5
+    },
+    "observed_package_type": "bottle",
+    "direction": "taken",
+    "quantity": 1,
+    "extra_active_items": 0,
+    "duplicate_active_row": false,
+    "catalog_lists_selected_row": true,
+    "taught": [],
+    "observed_name": "Observed rice"
+  },
+  "text_cases": [
+    {
+      "id": "plain",
+      "input": "bottle",
+      "expect": { "155026": "bottle", "synonyms-v1": "bottle", "synonyms-v2": "bottle" }
+    },
+    {
+      "id": "capitalised",
+      "input": "Bottle",
+      "expect": { "155026": "bottle", "synonyms-v1": "bottle", "synonyms-v2": "bottle" }
+    },
+    {
+      "id": "padded-capitals",
+      "input": "  BOTTLE  ",
+      "expect": { "155026": "bottle", "synonyms-v1": "bottle", "synonyms-v2": "bottle" }
+    },
+    {
+      "id": "tab-and-newline-edges",
+      "input": "\tbox\n",
+      "expect": { "155026": "box", "synonyms-v1": "box", "synonyms-v2": "box" }
+    },
+    {
+      "id": "double-space-inside",
+      "input": "paper  towel",
+      "expect": {
+        "155026": "paper towel",
+        "synonyms-v1": "paper towel",
+        "synonyms-v2": "paper towel"
+      }
+    },
+    {
+      "id": "tabs-inside",
+      "input": "paper\t\ttowel",
+      "expect": {
+        "155026": "paper towel",
+        "synonyms-v1": "paper towel",
+        "synonyms-v2": "paper towel"
+      }
+    },
+    {
+      "id": "vertical-tab-form-feed-carriage-return",
+      "input": "\u000b\fbag\r",
+      "expect": { "155026": "bag", "synonyms-v1": "bag", "synonyms-v2": "bag" }
+    },
+    {
+      "id": "nbsp-edge",
+      "input": "bottle\u00a0",
+      "expect": { "155026": "bottle", "synonyms-v1": "bottle", "synonyms-v2": "bottle" }
+    },
+    {
+      "id": "nbsp-only",
+      "input": "\u00a0",
+      "expect": { "155026": "", "synonyms-v1": "", "synonyms-v2": "" }
+    },
+    {
+      "id": "ideographic-space",
+      "input": "bottle\u3000",
+      "expect": { "155026": "bottle", "synonyms-v1": "bottle", "synonyms-v2": "bottle" }
+    },
+    {
+      "id": "fullwidth-letters",
+      "input": "ＢＯＴＴＬＥ",
+      "expect": { "155026": "bottle", "synonyms-v1": "bottle", "synonyms-v2": "bottle" }
+    },
+    {
+      "id": "ogham-space",
+      "input": "bottle\u1680",
+      "locale_sensitive": true,
+      "expect": { "155026": "bottle", "synonyms-v1": "bottle", "synonyms-v2": "bottle" }
+    },
+    {
+      "id": "line-separator",
+      "input": "box\u2028",
+      "locale_sensitive": true,
+      "expect": { "155026": "box", "synonyms-v1": "box", "synonyms-v2": "box" }
+    },
+    {
+      "id": "paragraph-separator",
+      "input": "bag\u2029",
+      "locale_sensitive": true,
+      "expect": { "155026": "bag", "synonyms-v1": "bag", "synonyms-v2": "bag" }
+    },
+    {
+      "id": "next-line-is-not-space",
+      "input": "box\u0085",
+      "locale_sensitive": true,
+      "expect": { "155026": "box\u0085", "synonyms-v1": "box\u0085", "synonyms-v2": "box\u0085" }
+    },
+    {
+      "id": "zero-width-space-is-not-space",
+      "input": "bag\u200b",
+      "locale_sensitive": true,
+      "expect": { "155026": "bag\u200b", "synonyms-v1": "bag\u200b", "synonyms-v2": "bag\u200b" }
+    },
+    {
+      "id": "accented-capital",
+      "input": "BOÎTE",
+      "locale_sensitive": true,
+      "expect": { "155026": "boîte", "synonyms-v1": "boîte", "synonyms-v2": "boîte" }
+    },
+    {
+      "id": "greek-capital-sigma-is-not-final",
+      "input": "ΣΑΚΟΣ",
+      "locale_sensitive": true,
+      "expect": { "155026": "σακοσ", "synonyms-v1": "σακοσ", "synonyms-v2": "σακοσ" }
+    },
+    {
+      "id": "dotted-capital-i",
+      "input": "PİECES",
+      "locale_sensitive": true,
+      "expect": { "155026": "pieces", "synonyms-v1": "each", "synonyms-v2": "each" }
+    },
+    {
+      "id": "fold-ea",
+      "input": "ea",
+      "expect": { "155026": "ea", "synonyms-v1": "each", "synonyms-v2": "each" }
+    },
+    {
+      "id": "fold-ea-capitals",
+      "input": "EA",
+      "expect": { "155026": "ea", "synonyms-v1": "each", "synonyms-v2": "each" }
+    },
+    {
+      "id": "fold-padded-pcs",
+      "input": " Pcs ",
+      "expect": { "155026": "pcs", "synonyms-v1": "each", "synonyms-v2": "each" }
+    },
+    {
+      "id": "fold-unit",
+      "input": "unit",
+      "expect": { "155026": "unit", "synonyms-v1": "each", "synonyms-v2": "each" }
+    },
+    {
+      "id": "fold-units",
+      "input": "units",
+      "expect": { "155026": "units", "synonyms-v1": "each", "synonyms-v2": "each" }
+    },
+    {
+      "id": "fold-pc",
+      "input": "pc",
+      "expect": { "155026": "pc", "synonyms-v1": "each", "synonyms-v2": "each" }
+    },
+    {
+      "id": "fold-piece",
+      "input": "piece",
+      "expect": { "155026": "piece", "synonyms-v1": "each", "synonyms-v2": "each" }
+    },
+    {
+      "id": "fold-pieces",
+      "input": "pieces",
+      "expect": { "155026": "pieces", "synonyms-v1": "each", "synonyms-v2": "each" }
+    },
+    {
+      "id": "fold-bottles",
+      "input": "Bottles",
+      "expect": { "155026": "bottles", "synonyms-v1": "bottle", "synonyms-v2": "bottle" }
+    },
+    {
+      "id": "fold-btl",
+      "input": "btl",
+      "expect": { "155026": "btl", "synonyms-v1": "bottle", "synonyms-v2": "bottle" }
+    },
+    {
+      "id": "fold-btls",
+      "input": "btls",
+      "expect": { "155026": "btls", "synonyms-v1": "bottle", "synonyms-v2": "bottle" }
+    },
+    {
+      "id": "fold-boxes",
+      "input": "boxes",
+      "expect": { "155026": "boxes", "synonyms-v1": "box", "synonyms-v2": "box" }
+    },
+    {
+      "id": "fold-bx",
+      "input": "bx",
+      "expect": { "155026": "bx", "synonyms-v1": "box", "synonyms-v2": "box" }
+    },
+    {
+      "id": "fold-cans",
+      "input": "cans",
+      "expect": { "155026": "cans", "synonyms-v1": "can", "synonyms-v2": "can" }
+    },
+    {
+      "id": "fold-cartons",
+      "input": "cartons",
+      "expect": { "155026": "cartons", "synonyms-v1": "carton", "synonyms-v2": "carton" }
+    },
+    {
+      "id": "fold-ctn",
+      "input": "ctn",
+      "expect": { "155026": "ctn", "synonyms-v1": "carton", "synonyms-v2": "carton" }
+    },
+    {
+      "id": "fold-jars",
+      "input": "jars",
+      "expect": { "155026": "jars", "synonyms-v1": "jar", "synonyms-v2": "bottle" }
+    },
+    {
+      "id": "container-jar",
+      "input": "jar",
+      "expect": { "155026": "jar", "synonyms-v1": "jar", "synonyms-v2": "bottle" }
+    },
+    {
+      "id": "container-jar-capitals",
+      "input": " JAR",
+      "expect": { "155026": "jar", "synonyms-v1": "jar", "synonyms-v2": "bottle" }
+    },
+    {
+      "id": "fold-bags",
+      "input": "bags",
+      "expect": { "155026": "bags", "synonyms-v1": "bag", "synonyms-v2": "bag" }
+    },
+    {
+      "id": "fold-packets",
+      "input": "packets",
+      "expect": { "155026": "packets", "synonyms-v1": "packet", "synonyms-v2": "packet" }
+    },
+    {
+      "id": "fold-pkt",
+      "input": "pkt",
+      "expect": { "155026": "pkt", "synonyms-v1": "packet", "synonyms-v2": "packet" }
+    },
+    {
+      "id": "fold-pkts",
+      "input": "pkts",
+      "expect": { "155026": "pkts", "synonyms-v1": "packet", "synonyms-v2": "packet" }
+    },
+    {
+      "id": "no-fold-case",
+      "input": "case",
+      "expect": { "155026": "case", "synonyms-v1": "case", "synonyms-v2": "case" }
+    },
+    {
+      "id": "no-fold-cases",
+      "input": "Cases",
+      "expect": { "155026": "cases", "synonyms-v1": "cases", "synonyms-v2": "cases" }
+    },
+    {
+      "id": "no-fold-pack",
+      "input": "pack",
+      "expect": { "155026": "pack", "synonyms-v1": "pack", "synonyms-v2": "pack" }
+    },
+    {
+      "id": "no-fold-packs",
+      "input": "packs",
+      "expect": { "155026": "packs", "synonyms-v1": "packs", "synonyms-v2": "packs" }
+    },
+    {
+      "id": "no-fold-container",
+      "input": "container",
+      "expect": { "155026": "container", "synonyms-v1": "container", "synonyms-v2": "container" }
+    },
+    {
+      "id": "no-fold-punctuated",
+      "input": "ea.",
+      "expect": { "155026": "ea.", "synonyms-v1": "ea.", "synonyms-v2": "ea." }
+    },
+    {
+      "id": "no-fold-spaced-letters",
+      "input": "e a",
+      "expect": { "155026": "e a", "synonyms-v1": "e a", "synonyms-v2": "e a" }
+    }
+  ],
+  "gate_cases": [
+    {
+      "id": "survives",
+      "condition": "every condition holds",
+      "sql": "155026:78-104",
+      "given": {},
+      "expect": { "155026": "G1", "synonyms-v1": "G1", "synonyms-v2": "G1", "room-unit-v1": "G1" }
+    },
+    {
+      "id": "selection-not-an-object",
+      "condition": "the selection is a JSON object",
+      "sql": "155026:78",
+      "given": { "selection": null },
+      "expect": {
+        "155026": "G10",
+        "synonyms-v1": "G10",
+        "synonyms-v2": "G10",
+        "room-unit-v1": "G10"
+      }
+    },
+    {
+      "id": "selection-extra-key",
+      "condition": "the selection has exactly four keys",
+      "sql": "155026:79",
+      "given": {
+        "selection": {
+          "contract": "room-catalog-v1",
+          "snapshot_id": "{{snapshot}}",
+          "status": "matched",
+          "inventory_item_id": "{{item}}",
+          "confidence": 0.9
+        }
+      },
+      "expect": {
+        "155026": "G10",
+        "synonyms-v1": "G10",
+        "synonyms-v2": "G10",
+        "room-unit-v1": "G10"
+      }
+    },
+    {
+      "id": "selection-missing-item-key",
+      "condition": "the selection has all four keys",
+      "sql": "155026:79-80",
+      "given": {
+        "selection": {
+          "contract": "room-catalog-v1",
+          "snapshot_id": "{{snapshot}}",
+          "status": "matched"
+        }
+      },
+      "expect": {
+        "155026": "G10",
+        "synonyms-v1": "G10",
+        "synonyms-v2": "G10",
+        "room-unit-v1": "G10"
+      }
+    },
+    {
+      "id": "selection-renamed-key",
+      "condition": "the selection's four keys are the contract's",
+      "sql": "155026:80",
+      "given": {
+        "selection": {
+          "contract": "room-catalog-v1",
+          "snapshot": "{{snapshot}}",
+          "status": "matched",
+          "inventory_item_id": "{{item}}"
+        }
+      },
+      "expect": {
+        "155026": "G10",
+        "synonyms-v1": "G10",
+        "synonyms-v2": "G10",
+        "room-unit-v1": "G10"
+      }
+    },
+    {
+      "id": "selection-other-contract",
+      "condition": "the selection's contract is room-catalog-v1",
+      "sql": "155026:81",
+      "given": {
+        "selection": {
+          "contract": "room-catalog-v2",
+          "snapshot_id": "{{snapshot}}",
+          "status": "matched",
+          "inventory_item_id": "{{item}}"
+        }
+      },
+      "expect": {
+        "155026": "G10",
+        "synonyms-v1": "G10",
+        "synonyms-v2": "G10",
+        "room-unit-v1": "G10"
+      }
+    },
+    {
+      "id": "selection-not-on-list",
+      "condition": "the selection's status is matched",
+      "sql": "155026:82",
+      "given": {
+        "selection": {
+          "contract": "room-catalog-v1",
+          "snapshot_id": "{{snapshot}}",
+          "status": "not_on_list",
+          "inventory_item_id": null
+        }
+      },
+      "expect": { "155026": "G0", "synonyms-v1": "G0", "synonyms-v2": "G0", "room-unit-v1": "G0" }
+    },
+    {
+      "id": "selection-uncertain",
+      "condition": "the selection's status is matched",
+      "sql": "155026:82",
+      "given": {
+        "selection": {
+          "contract": "room-catalog-v1",
+          "snapshot_id": "{{snapshot}}",
+          "status": "uncertain",
+          "inventory_item_id": null
+        }
+      },
+      "expect": { "155026": "G0", "synonyms-v1": "G0", "synonyms-v2": "G0", "room-unit-v1": "G0" }
+    },
+    {
+      "id": "selection-unknown-status",
+      "condition": "the selection's status is matched",
+      "sql": "155026:82",
+      "given": {
+        "selection": {
+          "contract": "room-catalog-v1",
+          "snapshot_id": "{{snapshot}}",
+          "status": "Matched",
+          "inventory_item_id": "{{item}}"
+        }
+      },
+      "expect": {
+        "155026": "G10",
+        "synonyms-v1": "G10",
+        "synonyms-v2": "G10",
+        "room-unit-v1": "G10"
+      }
+    },
+    {
+      "id": "selection-snapshot-not-a-string",
+      "condition": "the selection's snapshot_id is a string",
+      "sql": "155026:83",
+      "given": {
+        "selection": {
+          "contract": "room-catalog-v1",
+          "snapshot_id": 1,
+          "status": "matched",
+          "inventory_item_id": "{{item}}"
+        }
+      },
+      "expect": {
+        "155026": "G10",
+        "synonyms-v1": "G10",
+        "synonyms-v2": "G10",
+        "room-unit-v1": "G10"
+      }
+    },
+    {
+      "id": "selection-snapshot-uppercase-hex",
+      "condition": "the selection's snapshot_id is sha256: and 64 lowercase hex digits",
+      "sql": "155026:84",
+      "given": {
+        "selection": {
+          "contract": "room-catalog-v1",
+          "snapshot_id": "sha256:ABCDEF0123456789ABCDEF0123456789ABCDEF0123456789ABCDEF0123456789",
+          "status": "matched",
+          "inventory_item_id": "{{item}}"
+        }
+      },
+      "expect": {
+        "155026": "G10",
+        "synonyms-v1": "G10",
+        "synonyms-v2": "G10",
+        "room-unit-v1": "G10"
+      }
+    },
+    {
+      "id": "selection-matched-without-item",
+      "condition": "the selection's inventory_item_id is a string",
+      "sql": "155026:85",
+      "given": {
+        "selection": {
+          "contract": "room-catalog-v1",
+          "snapshot_id": "{{snapshot}}",
+          "status": "matched",
+          "inventory_item_id": null
+        }
+      },
+      "expect": {
+        "155026": "G10",
+        "synonyms-v1": "G10",
+        "synonyms-v2": "G10",
+        "room-unit-v1": "G10"
+      }
+    },
+    {
+      "id": "selection-item-not-hyphenated",
+      "condition": "the selection's inventory_item_id is a hyphenated UUID",
+      "sql": "155026:86",
+      "given": {
+        "selection": {
+          "contract": "room-catalog-v1",
+          "snapshot_id": "{{snapshot}}",
+          "status": "matched",
+          "inventory_item_id": "0123456789abcdef0123456789abcdef"
+        }
+      },
+      "expect": {
+        "155026": "G10",
+        "synonyms-v1": "G10",
+        "synonyms-v2": "G10",
+        "room-unit-v1": "G10"
+      }
+    },
+    {
+      "id": "selection-item-uppercase",
+      "condition": "the inventory_item_id pattern ignores case (~*)",
+      "sql": "155026:86,93",
+      "given": {
+        "selection": {
+          "contract": "room-catalog-v1",
+          "snapshot_id": "{{snapshot}}",
+          "status": "matched",
+          "inventory_item_id": "{{ITEM}}"
+        }
+      },
+      "expect": { "155026": "G1", "synonyms-v1": "G1", "synonyms-v2": "G1", "room-unit-v1": "G1" }
+    },
+    {
+      "id": "catalog-snapshot-changed",
+      "condition": "the room's snapshot is the one the selection was made from",
+      "sql": "155026:88",
+      "given": {
+        "selection": {
+          "contract": "room-catalog-v1",
+          "snapshot_id": "{{stale_snapshot}}",
+          "status": "matched",
+          "inventory_item_id": "{{item}}"
+        }
+      },
+      "expect": { "155026": "G6", "synonyms-v1": "G6", "synonyms-v2": "G6", "room-unit-v1": "G6" }
+    },
+    {
+      "id": "catalog-truncated",
+      "condition": "the room's catalog is not truncated (101 active products)",
+      "sql": "155026:88",
+      "given": { "extra_active_items": 100 },
+      "expect": { "155026": "G5", "synonyms-v1": "G5", "synonyms-v2": "G5", "room-unit-v1": "G5" }
+    },
+    {
+      "id": "catalog-full-not-truncated",
+      "condition": "the room's catalog is not truncated (exactly 100 active products)",
+      "sql": "155026:88",
+      "given": { "extra_active_items": 99 },
+      "expect": { "155026": "G1", "synonyms-v1": "G1", "synonyms-v2": "G1", "room-unit-v1": "G1" }
+    },
+    {
+      "id": "row-missing",
+      "condition": "the selected row exists",
+      "sql": "155026:93",
+      "given": { "selected_row": null },
+      "expect": {
+        "155026": "G12",
+        "synonyms-v1": "G12",
+        "synonyms-v2": "G12",
+        "room-unit-v1": "G12"
+      }
+    },
+    {
+      "id": "row-other-organization",
+      "condition": "the selected row is in the reading's organization",
+      "sql": "155026:94",
+      "given": { "selected_row": { "organization": "other" } },
+      "expect": {
+        "155026": "G12",
+        "synonyms-v1": "G12",
+        "synonyms-v2": "G12",
+        "room-unit-v1": "G12"
+      }
+    },
+    {
+      "id": "row-other-room",
+      "condition": "the selected row is in the reading's room",
+      "sql": "155026:94",
+      "given": { "selected_row": { "room": "other" } },
+      "expect": {
+        "155026": "G12",
+        "synonyms-v1": "G12",
+        "synonyms-v2": "G12",
+        "room-unit-v1": "G12"
+      }
+    },
+    {
+      "id": "row-removed",
+      "condition": "the selected row is active",
+      "sql": "155026:95",
+      "given": { "selected_row": { "removed": true } },
+      "expect": {
+        "155026": "G12",
+        "synonyms-v1": "G12",
+        "synonyms-v2": "G12",
+        "room-unit-v1": "G12"
+      }
+    },
+    {
+      "id": "row-without-canonical",
+      "condition": "the selected row joins a canonical item",
+      "sql": "155026:91-92",
+      "given": { "selected_row": { "canonical_unit": null } },
+      "expect": { "155026": "G7", "synonyms-v1": "G7", "synonyms-v2": "G7", "room-unit-v1": "G7" }
+    },
+    {
+      "id": "unit-capitalised",
+      "condition": "camera_product_text(canonical unit) equals the observed package",
+      "sql": "155026:96",
+      "given": { "selected_row": { "canonical_unit": "Bottle" } },
+      "expect": { "155026": "G1", "synonyms-v1": "G1", "synonyms-v2": "G1", "room-unit-v1": "G1" }
+    },
+    {
+      "id": "unit-padded",
+      "condition": "camera_product_text(canonical unit) equals the observed package",
+      "sql": "155026:96",
+      "given": { "selected_row": { "canonical_unit": "  bottle  " } },
+      "expect": { "155026": "G1", "synonyms-v1": "G1", "synonyms-v2": "G1", "room-unit-v1": "G1" }
+    },
+    {
+      "id": "unit-trailing-tab",
+      "condition": "camera_product_text(canonical unit) equals the observed package",
+      "sql": "155026:96",
+      "given": { "selected_row": { "canonical_unit": "bottle\t" } },
+      "expect": { "155026": "G1", "synonyms-v1": "G1", "synonyms-v2": "G1", "room-unit-v1": "G1" }
+    },
+    {
+      "id": "unit-trailing-nbsp",
+      "condition": "camera_product_text(canonical unit) equals the observed package",
+      "sql": "155026:96",
+      "given": { "selected_row": { "canonical_unit": "bottle\u00a0" } },
+      "expect": { "155026": "G1", "synonyms-v1": "G1", "synonyms-v2": "G1", "room-unit-v1": "G1" }
+    },
+    {
+      "id": "unit-fullwidth",
+      "condition": "camera_product_text(canonical unit) equals the observed package",
+      "sql": "155026:96",
+      "given": { "selected_row": { "canonical_unit": "ＢＯＴＴＬＥ" } },
+      "expect": { "155026": "G1", "synonyms-v1": "G1", "synonyms-v2": "G1", "room-unit-v1": "G1" }
+    },
+    {
+      "id": "unit-ea-observed-each",
+      "condition": "camera_product_text(canonical unit) equals the observed package",
+      "sql": "155026:96",
+      "given": { "selected_row": { "canonical_unit": "ea" }, "observed_package_type": "each" },
+      "expect": { "155026": "G2", "synonyms-v1": "G1", "synonyms-v2": "G1", "room-unit-v1": "G1" }
+    },
+    {
+      "id": "unit-plural-bottles",
+      "condition": "camera_product_text(canonical unit) equals the observed package",
+      "sql": "155026:96",
+      "given": { "selected_row": { "canonical_unit": "Bottles" } },
+      "expect": { "155026": "G2", "synonyms-v1": "G1", "synonyms-v2": "G1", "room-unit-v1": "G1" }
+    },
+    {
+      "id": "unit-case-observed-bottle",
+      "condition": "camera_product_text(canonical unit) equals the observed package",
+      "sql": "155026:96",
+      "given": { "selected_row": { "canonical_unit": "case" } },
+      "expect": { "155026": "G2", "synonyms-v1": "G2", "synonyms-v2": "G2", "room-unit-v1": "G2" }
+    },
+    {
+      "id": "unit-pack-observed-packet",
+      "condition": "camera_product_text(canonical unit) equals the observed package",
+      "sql": "155026:96",
+      "given": { "selected_row": { "canonical_unit": "pack" }, "observed_package_type": "packet" },
+      "expect": { "155026": "G2", "synonyms-v1": "G2", "synonyms-v2": "G2", "room-unit-v1": "G2" }
+    },
+    {
+      "id": "unit-each-observed-bottle",
+      "condition": "camera_product_text(canonical unit) equals the observed package",
+      "sql": "155026:96",
+      "given": { "selected_row": { "canonical_unit": "each" } },
+      "expect": { "155026": "G2", "synonyms-v1": "G2", "synonyms-v2": "G2", "room-unit-v1": "G2" }
+    },
+    {
+      "id": "unit-each-observed-each",
+      "condition": "camera_product_text(canonical unit) equals the observed package",
+      "sql": "155026:96",
+      "given": { "selected_row": { "canonical_unit": "each" }, "observed_package_type": "each" },
+      "expect": { "155026": "G1", "synonyms-v1": "G1", "synonyms-v2": "G1", "room-unit-v1": "G1" }
+    },
+    {
+      "id": "unit-jar-observed-bottle",
+      "condition": "the canonical unit's key equals the observed package's key (D3d: a jar is a bottle)",
+      "sql": "155026:96",
+      "given": { "selected_row": { "canonical_unit": "jar" } },
+      "expect": { "155026": "G2", "synonyms-v1": "G2", "synonyms-v2": "G1", "room-unit-v1": "G1" }
+    },
+    {
+      "id": "unit-plural-jars-observed-bottle",
+      "condition": "the canonical unit's key equals the observed package's key (D3d: a jar is a bottle)",
+      "sql": "155026:96",
+      "given": { "selected_row": { "canonical_unit": "Jars" } },
+      "expect": { "155026": "G2", "synonyms-v1": "G2", "synonyms-v2": "G1", "room-unit-v1": "G1" }
+    },
+    {
+      "id": "unit-bottle-observed-jar",
+      "condition": "the canonical unit's key equals the observed package's key (D3d: a jar is a bottle)",
+      "sql": "155026:96",
+      "given": { "observed_package_type": "jar" },
+      "expect": { "155026": "G2", "synonyms-v1": "G2", "synonyms-v2": "G1", "room-unit-v1": "G1" }
+    },
+    {
+      "id": "unit-jar-observed-jar",
+      "condition": "the canonical unit's key equals the observed package's key (the observed package is keyed too, so a jar still meets a jar)",
+      "sql": "155026:96",
+      "given": { "selected_row": { "canonical_unit": "jar" }, "observed_package_type": "jar" },
+      "expect": { "155026": "G1", "synonyms-v1": "G1", "synonyms-v2": "G1", "room-unit-v1": "G1" }
+    },
+    {
+      "id": "unit-plural-jars-observed-jar",
+      "condition": "the canonical unit's key equals the observed package's key (the observed package is keyed too, so a jar still meets a jar)",
+      "sql": "155026:96",
+      "given": { "selected_row": { "canonical_unit": "jars" }, "observed_package_type": "jar" },
+      "expect": { "155026": "G2", "synonyms-v1": "G1", "synonyms-v2": "G1", "room-unit-v1": "G1" }
+    },
+    {
+      "id": "unit-box-observed-carton",
+      "condition": "the canonical unit's key equals the observed package's key (no other package word folds: a box is no carton)",
+      "sql": "155026:96",
+      "given": { "selected_row": { "canonical_unit": "box" }, "observed_package_type": "carton" },
+      "expect": { "155026": "G2", "synonyms-v1": "G2", "synonyms-v2": "G2", "room-unit-v1": "G2" }
+    },
+    {
+      "id": "unit-jar-observed-can",
+      "condition": "the canonical unit's key equals the observed package's key (no other package word folds: a jar is no can)",
+      "sql": "155026:96",
+      "given": { "selected_row": { "canonical_unit": "jar" }, "observed_package_type": "can" },
+      "expect": { "155026": "G2", "synonyms-v1": "G2", "synonyms-v2": "G2", "room-unit-v1": "G2" }
+    },
+    {
+      "id": "room-unit-empty",
+      "condition": "the room unit is blank or matches the canonical unit",
+      "sql": "155026:97",
+      "given": { "selected_row": { "room_unit": "" } },
+      "expect": { "155026": "G1", "synonyms-v1": "G1", "synonyms-v2": "G1", "room-unit-v1": "G1" }
+    },
+    {
+      "id": "room-unit-double-space",
+      "condition": "the room unit is blank (btrim removes spaces) or matches the canonical unit",
+      "sql": "155026:97",
+      "given": { "selected_row": { "room_unit": "  " } },
+      "expect": { "155026": "G1", "synonyms-v1": "G1", "synonyms-v2": "G1", "room-unit-v1": "G1" }
+    },
+    {
+      "id": "room-unit-tab-only",
+      "condition": "the room unit is blank (btrim keeps a tab) or matches the canonical unit; under room-unit-v1 a tab is the room unit, which keys to nothing",
+      "sql": "155026:97-98",
+      "given": { "selected_row": { "room_unit": "\t" } },
+      "expect": { "155026": "G3", "synonyms-v1": "G3", "synonyms-v2": "G3", "room-unit-v1": "G2" }
+    },
+    {
+      "id": "room-unit-nbsp-only",
+      "condition": "the room unit is blank (btrim keeps a no-break space) or matches the canonical unit; under room-unit-v1 a no-break space is the room unit, which keys to nothing",
+      "sql": "155026:97-98",
+      "given": { "selected_row": { "room_unit": "\u00a0" } },
+      "expect": { "155026": "G3", "synonyms-v1": "G3", "synonyms-v2": "G3", "room-unit-v1": "G2" }
+    },
+    {
+      "id": "room-unit-padded",
+      "condition": "camera_product_text(room unit) equals camera_product_text(canonical unit)",
+      "sql": "155026:98",
+      "given": { "selected_row": { "room_unit": "  bottle  " } },
+      "expect": { "155026": "G1", "synonyms-v1": "G1", "synonyms-v2": "G1", "room-unit-v1": "G1" }
+    },
+    {
+      "id": "room-unit-capitalised",
+      "condition": "camera_product_text(room unit) equals camera_product_text(canonical unit)",
+      "sql": "155026:98",
+      "given": { "selected_row": { "room_unit": "BOTTLE " } },
+      "expect": { "155026": "G1", "synonyms-v1": "G1", "synonyms-v2": "G1", "room-unit-v1": "G1" }
+    },
+    {
+      "id": "room-unit-ogham-space",
+      "condition": "camera_product_text(room unit) equals camera_product_text(canonical unit)",
+      "sql": "155026:98",
+      "locale_sensitive": true,
+      "given": { "selected_row": { "room_unit": "bottle\u1680" } },
+      "expect": { "155026": "G1", "synonyms-v1": "G1", "synonyms-v2": "G1", "room-unit-v1": "G1" }
+    },
+    {
+      "id": "room-unit-case",
+      "condition": "camera_product_text(room unit) equals camera_product_text(canonical unit); under room-unit-v1 the room unit (case) is the unit, and it is no bottle",
+      "sql": "155026:98",
+      "given": { "selected_row": { "room_unit": "case" } },
+      "expect": { "155026": "G3", "synonyms-v1": "G3", "synonyms-v2": "G3", "room-unit-v1": "G2" }
+    },
+    {
+      "id": "room-unit-ea-canonical-each",
+      "condition": "camera_product_text(room unit) equals camera_product_text(canonical unit)",
+      "sql": "155026:98",
+      "given": {
+        "selected_row": { "canonical_unit": "each", "room_unit": "ea" },
+        "observed_package_type": "each"
+      },
+      "expect": { "155026": "G3", "synonyms-v1": "G1", "synonyms-v2": "G1", "room-unit-v1": "G1" }
+    },
+    {
+      "id": "room-unit-plural",
+      "condition": "camera_product_text(room unit) equals camera_product_text(canonical unit)",
+      "sql": "155026:98",
+      "given": { "selected_row": { "room_unit": "bottles" } },
+      "expect": { "155026": "G3", "synonyms-v1": "G1", "synonyms-v2": "G1", "room-unit-v1": "G1" }
+    },
+    {
+      "id": "room-unit-jar-canonical-bottle",
+      "condition": "the room unit's key equals the canonical unit's key (D3d: a jar is a bottle)",
+      "sql": "155026:98",
+      "given": { "selected_row": { "room_unit": "jar" } },
+      "expect": { "155026": "G3", "synonyms-v1": "G3", "synonyms-v2": "G1", "room-unit-v1": "G1" }
+    },
+    {
+      "id": "range-take-to-zero",
+      "condition": "on hand plus the change stays within 0..2147483647",
+      "sql": "155026:99",
+      "given": { "selected_row": { "quantity_on_hand": 1 } },
+      "expect": { "155026": "G1", "synonyms-v1": "G1", "synonyms-v2": "G1", "room-unit-v1": "G1" }
+    },
+    {
+      "id": "range-take-below-zero",
+      "condition": "on hand plus the change stays within 0..2147483647",
+      "sql": "155026:99",
+      "given": { "selected_row": { "quantity_on_hand": 0 } },
+      "expect": { "155026": "G8", "synonyms-v1": "G8", "synonyms-v2": "G8", "room-unit-v1": "G8" }
+    },
+    {
+      "id": "range-add-to-maximum",
+      "condition": "on hand plus the change stays within 0..2147483647",
+      "sql": "155026:99",
+      "given": { "selected_row": { "quantity_on_hand": 2147483646 }, "direction": "added" },
+      "expect": { "155026": "G1", "synonyms-v1": "G1", "synonyms-v2": "G1", "room-unit-v1": "G1" }
+    },
+    {
+      "id": "range-add-past-maximum",
+      "condition": "on hand plus the change stays within 0..2147483647",
+      "sql": "155026:99",
+      "given": { "selected_row": { "quantity_on_hand": 2147483647 }, "direction": "added" },
+      "expect": { "155026": "G8", "synonyms-v1": "G8", "synonyms-v2": "G8", "room-unit-v1": "G8" }
+    },
+    {
+      "id": "range-take-several",
+      "condition": "on hand plus the change stays within 0..2147483647",
+      "sql": "155026:99",
+      "given": { "selected_row": { "quantity_on_hand": 2 }, "quantity": 3 },
+      "expect": { "155026": "G8", "synonyms-v1": "G8", "synonyms-v2": "G8", "room-unit-v1": "G8" }
+    },
+    {
+      "id": "catalog-omits-row",
+      "condition": "the selected row is in the room's catalog",
+      "sql": "155026:100-101",
+      "replica_only": "unreachable in the database: with the snapshot unchanged and not truncated, the catalog lists every active row of the room",
+      "given": { "catalog_lists_selected_row": false },
+      "expect": { "155026": "G9", "synonyms-v1": "G9", "synonyms-v2": "G9", "room-unit-v1": "G9" }
+    },
+    {
+      "id": "duplicate-active-row",
+      "condition": "no other active row in the room shares the canonical item",
+      "sql": "155026:102-104",
+      "database_setup": "drop the unique partial index inventory_items_org_canonical_room_uidx (20260706150000:129-131) inside the rolled-back test transaction first, as camera_room_catalog_review.test.sql does",
+      "given": { "duplicate_active_row": true },
+      "expect": { "155026": "G4", "synonyms-v1": "G4", "synonyms-v2": "G4", "room-unit-v1": "G4" }
+    },
+    {
+      "id": "precedence-removed-before-unit",
+      "condition": "a removed row fails as removed even when its unit differs",
+      "sql": "155026:95-96",
+      "given": { "selected_row": { "removed": true, "canonical_unit": "case" } },
+      "expect": {
+        "155026": "G12",
+        "synonyms-v1": "G12",
+        "synonyms-v2": "G12",
+        "room-unit-v1": "G12"
+      }
+    },
+    {
+      "id": "precedence-unit-before-room-unit",
+      "condition": "a canonical unit mismatch is reported before a room unit mismatch; under room-unit-v1 the room unit (jar) is the unit, and it is a bottle",
+      "sql": "155026:96-98",
+      "given": { "selected_row": { "canonical_unit": "case", "room_unit": "jar" } },
+      "expect": { "155026": "G2", "synonyms-v1": "G2", "synonyms-v2": "G2", "room-unit-v1": "G1" }
+    },
+    {
+      "id": "precedence-room-unit-before-range",
+      "condition": "a room unit mismatch (under room-unit-v1, the room unit's own mismatch) is reported before the count leaves its range",
+      "sql": "155026:97-99",
+      "given": { "selected_row": { "room_unit": "can", "quantity_on_hand": 0 } },
+      "expect": { "155026": "G3", "synonyms-v1": "G3", "synonyms-v2": "G3", "room-unit-v1": "G2" }
+    },
+    {
+      "id": "room-unit-bottle-canonical-each",
+      "condition": "the room unit, when set, is the unit the row is counted in (CAT-1): a room bottle over a canonical each is a bottle",
+      "sql": "20261012180000:170-173",
+      "given": { "selected_row": { "canonical_unit": "each", "room_unit": "bottle" } },
+      "expect": { "155026": "G2", "synonyms-v1": "G2", "synonyms-v2": "G2", "room-unit-v1": "G1" }
+    },
+    {
+      "id": "room-unit-empty-canonical-each",
+      "condition": "a blank room unit leaves the canonical unit: each is no bottle (D3(b))",
+      "sql": "20261012180000:170-173",
+      "given": { "selected_row": { "canonical_unit": "each", "room_unit": "" } },
+      "expect": { "155026": "G2", "synonyms-v1": "G2", "synonyms-v2": "G2", "room-unit-v1": "G2" }
+    },
+    {
+      "id": "room-unit-each-canonical-bottle",
+      "condition": "a room each over a canonical bottle is counted one at a time: each is no bottle",
+      "sql": "20261012180000:170-173",
+      "given": { "selected_row": { "room_unit": "each" } },
+      "expect": { "155026": "G3", "synonyms-v1": "G3", "synonyms-v2": "G3", "room-unit-v1": "G2" }
+    },
+    {
+      "id": "room-unit-jar-canonical-each",
+      "condition": "the room unit is keyed like any unit: a room jar over a canonical each is a bottle (D3d)",
+      "sql": "20261012180000:170-173",
+      "given": { "selected_row": { "canonical_unit": "each", "room_unit": "jar" } },
+      "expect": { "155026": "G2", "synonyms-v1": "G2", "synonyms-v2": "G2", "room-unit-v1": "G1" }
+    },
+    {
+      "id": "room-unit-bottle-no-canonical",
+      "condition": "a row with a room unit but no canonical item still has no canonical item",
+      "sql": "20261012180000:164-167",
+      "given": { "selected_row": { "canonical_unit": null, "room_unit": "bottle" } },
+      "expect": { "155026": "G7", "synonyms-v1": "G7", "synonyms-v2": "G7", "room-unit-v1": "G7" }
+    },
+    {
+      "id": "taught-name-fills-not-on-list",
+      "condition": "a not_on_list answer is filled from a reviewer-taught name that leads to one live room row passing every row check",
+      "sql": "20261023090000 taught_room_row",
+      "given": {
+        "selection": {
+          "contract": "room-catalog-v1",
+          "snapshot_id": "{{snapshot}}",
+          "status": "not_on_list",
+          "inventory_item_id": null
+        },
+        "taught": ["selected"]
+      },
+      "expect": { "155026": "G0", "synonyms-v1": "G0", "synonyms-v2": "G0", "room-unit-v1": "G13" }
+    },
+    {
+      "id": "taught-name-with-hand-entered-agreeing",
+      "condition": "a hand-entered name that agrees with a taught one leaves one product",
+      "sql": "20261023090000 taught_room_row",
+      "given": {
+        "selection": {
+          "contract": "room-catalog-v1",
+          "snapshot_id": "{{snapshot}}",
+          "status": "not_on_list",
+          "inventory_item_id": null
+        },
+        "taught": ["selected", "selected_by_hand"]
+      },
+      "expect": { "155026": "G0", "synonyms-v1": "G0", "synonyms-v2": "G0", "room-unit-v1": "G13" }
+    },
+    {
+      "id": "taught-name-not-for-uncertain",
+      "condition": "only a not_on_list answer is filled: uncertain may be the route's demotion",
+      "sql": "20261023090000 apply_semantic_camera_result",
+      "given": {
+        "selection": {
+          "contract": "room-catalog-v1",
+          "snapshot_id": "{{snapshot}}",
+          "status": "uncertain",
+          "inventory_item_id": null
+        },
+        "taught": ["selected"]
+      },
+      "expect": { "155026": "G0", "synonyms-v1": "G0", "synonyms-v2": "G0", "room-unit-v1": "G0" }
+    },
+    {
+      "id": "taught-name-not-with-an-item",
+      "condition": "a not_on_list answer naming an item is not filled",
+      "sql": "20261023090000 apply_semantic_camera_result",
+      "given": {
+        "selection": {
+          "contract": "room-catalog-v1",
+          "snapshot_id": "{{snapshot}}",
+          "status": "not_on_list",
+          "inventory_item_id": "{{item}}"
+        },
+        "taught": ["selected"]
+      },
+      "expect": { "155026": "G0", "synonyms-v1": "G0", "synonyms-v2": "G0", "room-unit-v1": "G0" }
+    },
+    {
+      "id": "taught-name-malformed-snapshot",
+      "condition": "a not_on_list answer with a malformed snapshot is not filled",
+      "sql": "20261023090000 apply_semantic_camera_result",
+      "given": {
+        "selection": {
+          "contract": "room-catalog-v1",
+          "snapshot_id": "SHA256:1111111111111111111111111111111111111111111111111111111111111111",
+          "status": "not_on_list",
+          "inventory_item_id": null
+        },
+        "taught": ["selected"]
+      },
+      "expect": { "155026": "G0", "synonyms-v1": "G0", "synonyms-v2": "G0", "room-unit-v1": "G0" }
+    },
+    {
+      "id": "taught-name-stale-snapshot",
+      "condition": "the room's snapshot is the selection's",
+      "sql": "20261023090000 apply_semantic_camera_result",
+      "given": {
+        "selection": {
+          "contract": "room-catalog-v1",
+          "snapshot_id": "{{stale_snapshot}}",
+          "status": "not_on_list",
+          "inventory_item_id": null
+        },
+        "taught": ["selected"]
+      },
+      "expect": { "155026": "G0", "synonyms-v1": "G0", "synonyms-v2": "G0", "room-unit-v1": "G0" }
+    },
+    {
+      "id": "taught-name-ambiguous",
+      "condition": "every name for the label leads to one product",
+      "sql": "20261023090000 taught_room_row",
+      "given": {
+        "selection": {
+          "contract": "room-catalog-v1",
+          "snapshot_id": "{{snapshot}}",
+          "status": "not_on_list",
+          "inventory_item_id": null
+        },
+        "taught": ["selected", "elsewhere"]
+      },
+      "expect": { "155026": "G0", "synonyms-v1": "G0", "synonyms-v2": "G0", "room-unit-v1": "G0" }
+    },
+    {
+      "id": "taught-name-only-elsewhere",
+      "condition": "the room holds a live row of the taught product",
+      "sql": "20261023090000 taught_room_row",
+      "given": {
+        "selection": {
+          "contract": "room-catalog-v1",
+          "snapshot_id": "{{snapshot}}",
+          "status": "not_on_list",
+          "inventory_item_id": null
+        },
+        "taught": ["elsewhere"]
+      },
+      "expect": { "155026": "G0", "synonyms-v1": "G0", "synonyms-v2": "G0", "room-unit-v1": "G0" }
+    },
+    {
+      "id": "taught-name-hand-entered-only",
+      "condition": "at least one name was taught by a review",
+      "sql": "20261023090000 taught_room_row",
+      "given": {
+        "selection": {
+          "contract": "room-catalog-v1",
+          "snapshot_id": "{{snapshot}}",
+          "status": "not_on_list",
+          "inventory_item_id": null
+        },
+        "taught": ["selected_by_hand"]
+      },
+      "expect": { "155026": "G0", "synonyms-v1": "G0", "synonyms-v2": "G0", "room-unit-v1": "G0" }
+    },
+    {
+      "id": "taught-name-row-removed",
+      "condition": "the room's row of the taught product is live",
+      "sql": "20261023090000 taught_room_row",
+      "given": {
+        "selection": {
+          "contract": "room-catalog-v1",
+          "snapshot_id": "{{snapshot}}",
+          "status": "not_on_list",
+          "inventory_item_id": null
+        },
+        "taught": ["selected"],
+        "selected_row": {
+          "removed": true
+        }
+      },
+      "expect": { "155026": "G0", "synonyms-v1": "G0", "synonyms-v2": "G0", "room-unit-v1": "G0" }
+    },
+    {
+      "id": "taught-name-row-other-room",
+      "condition": "the taught product's row is in the reading's room",
+      "sql": "20261023090000 taught_room_row",
+      "given": {
+        "selection": {
+          "contract": "room-catalog-v1",
+          "snapshot_id": "{{snapshot}}",
+          "status": "not_on_list",
+          "inventory_item_id": null
+        },
+        "taught": ["selected"],
+        "selected_row": {
+          "room": "other"
+        }
+      },
+      "expect": { "155026": "G0", "synonyms-v1": "G0", "synonyms-v2": "G0", "room-unit-v1": "G0" }
+    },
+    {
+      "id": "taught-name-duplicate-row",
+      "condition": "the room holds exactly one live row of the taught product",
+      "sql": "20261023090000 taught_room_row",
+      "database_setup": "drop the unique partial index inventory_items_org_canonical_room_uidx (20260706150000:129-131) inside the rolled-back test transaction first, as camera_room_catalog_review.test.sql does",
+      "given": {
+        "selection": {
+          "contract": "room-catalog-v1",
+          "snapshot_id": "{{snapshot}}",
+          "status": "not_on_list",
+          "inventory_item_id": null
+        },
+        "taught": ["selected"],
+        "duplicate_active_row": true
+      },
+      "expect": { "155026": "G0", "synonyms-v1": "G0", "synonyms-v2": "G0", "room-unit-v1": "G0" }
+    },
+    {
+      "id": "taught-name-unit-mismatch",
+      "condition": "the taught row passes the unit check",
+      "sql": "20261023090000 catalog_row_reason",
+      "given": {
+        "selection": {
+          "contract": "room-catalog-v1",
+          "snapshot_id": "{{snapshot}}",
+          "status": "not_on_list",
+          "inventory_item_id": null
+        },
+        "taught": ["selected"],
+        "observed_package_type": "box"
+      },
+      "expect": { "155026": "G0", "synonyms-v1": "G0", "synonyms-v2": "G0", "room-unit-v1": "G0" }
+    },
+    {
+      "id": "taught-name-out-of-range",
+      "condition": "the taught row passes the range check",
+      "sql": "20261023090000 catalog_row_reason",
+      "given": {
+        "selection": {
+          "contract": "room-catalog-v1",
+          "snapshot_id": "{{snapshot}}",
+          "status": "not_on_list",
+          "inventory_item_id": null
+        },
+        "taught": ["selected"],
+        "selected_row": {
+          "quantity_on_hand": 0
+        }
+      },
+      "expect": { "155026": "G0", "synonyms-v1": "G0", "synonyms-v2": "G0", "room-unit-v1": "G0" }
+    },
+    {
+      "id": "taught-name-placeholder-product",
+      "condition": "the observed product name is not a placeholder",
+      "sql": "20261023090000 is_placeholder_label",
+      "given": {
+        "selection": {
+          "contract": "room-catalog-v1",
+          "snapshot_id": "{{snapshot}}",
+          "status": "not_on_list",
+          "inventory_item_id": null
+        },
+        "taught": ["selected"],
+        "observed_name": "Unknown item"
+      },
+      "expect": { "155026": "G0", "synonyms-v1": "G0", "synonyms-v2": "G0", "room-unit-v1": "G0" }
+    },
+    {
+      "id": "taught-name-never-overrides-a-match",
+      "condition": "a matched choice is never replaced by a taught name",
+      "sql": "20261023090000 apply_semantic_camera_result",
+      "given": {
+        "taught": ["elsewhere"]
+      },
+      "expect": { "155026": "G1", "synonyms-v1": "G1", "synonyms-v2": "G1", "room-unit-v1": "G1" }
+    }
+  ]
+}

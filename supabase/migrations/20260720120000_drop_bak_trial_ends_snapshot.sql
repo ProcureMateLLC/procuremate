@@ -1,0 +1,15 @@
+-- 20260720120000_drop_bak_trial_ends_snapshot.sql
+-- Remove the dead _bak_trial_ends_20260713 backup table.
+--
+-- This table was created out-of-band (via MCP, never a committed migration) as a
+-- one-time safety snapshot of org trial/billing state the day the per-location
+-- add-on billing work landed (PM-327, 2026-07-13): {id, trial_started_at,
+-- trial_ends_at, billing_status, snapshot_at} for the 211 orgs of the time. That
+-- migration is live and stable, and the live values it snapshotted still exist on
+-- `organizations` (trial_ends_at et al.), so the snapshot is redundant. Nothing in
+-- the app or any migration references it. Its lingering presence also trips two
+-- advisors (no primary key + RLS-enabled-with-no-policy).
+--
+-- DB-readiness cleanup: drop it so the repo and prod agree and the schema carries
+-- no orphan tables. Idempotent.
+drop table if exists public._bak_trial_ends_20260713;

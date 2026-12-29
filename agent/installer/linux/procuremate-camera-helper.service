@@ -1,0 +1,56 @@
+# systemd unit for the ProcureMate Camera Helper.
+#
+# systemd is the standard Linux service manager. This unit runs the agent as a long-lived
+# background service that starts on boot and restarts on failure.
+#
+# Install to /etc/systemd/system/, then enable + start:
+#
+#     sudo cp installer/linux/procuremate-camera-helper.service /etc/systemd/system/
+#     sudo systemctl daemon-reload
+#     sudo systemctl enable --now procuremate-camera-helper
+#
+# This unit assumes the binary built by build.sh is installed at
+# /usr/local/bin/ProcureMateCameraHelper and that runtime config lives in
+# /etc/procuremate/agent.env (see the EnvironmentFile note below). Adjust the
+# paths if you install elsewhere.
+
+[Unit]
+Description=ProcureMate Camera Helper — connects on-site cameras to ProcureMate
+Documentation=https://procuremateai.com
+# Wait for the network to be up; the agent discovers cameras + pairs with the
+# cloud over the LAN/Internet on startup.
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+
+# The frozen onefile binary produced by build.sh.
+ExecStart=/usr/local/bin/ProcureMateCameraHelper
+
+# Restart the agent if it ever exits non-zero, with a short backoff.
+Restart=on-failure
+RestartSec=10
+
+# Optional runtime configuration. Create this file (mode 600) with KEY=VALUE
+# lines — at minimum PROCUREMATE_CLOUD_URL + PROCUREMATE_AGENT_STATE_DIR. The leading `-`
+# makes the file optional so the service still starts if it's absent (the agent
+# falls back to its built-in defaults). Example /etc/procuremate/agent.env:
+#
+#     PROCUREMATE_CLOUD_URL=https://www.procuremateai.com
+#     PROCUREMATE_AGENT_STATE_DIR=/var/lib/procuremate/agent
+EnvironmentFile=-/etc/procuremate/agent.env
+
+# Run as a dedicated unprivileged service user rather than root. Create it once
+# with:  sudo useradd --system --no-create-home --shell /usr/sbin/nologin procuremate
+# and make sure it can read/write PROCUREMATE_AGENT_STATE_DIR. Leave these
+# commented to run as root if you have not created the user yet.
+# User=procuremate
+# Group=procuremate
+
+# Light hardening — the agent only needs outbound network + its state dir.
+NoNewPrivileges=true
+ProtectSystem=full
+
+[Install]
+WantedBy=multi-user.target

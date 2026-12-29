@@ -1,0 +1,25 @@
+{
+  "installCommand": "npm ci --include=dev",
+  "fluid": true,
+  "regions": ["iad1"],
+  "crons": [
+    { "path": "/api/cron/urgency-sweep", "schedule": "*/30 * * * *" },
+    { "path": "/api/cron/notifications", "schedule": "0 14 * * *" },
+    { "path": "/api/cron/opportunistic-buy", "schedule": "0 4 * * *" },
+    { "path": "/api/cron/par-tuning-proposals", "schedule": "0 5 * * *" },
+    { "path": "/api/cron/discover-prices", "schedule": "0 6 * * *" },
+    { "path": "/api/pricing/sweep", "schedule": "0 3 * * 1" },
+    { "path": "/api/cron/savings-snapshot", "schedule": "30 3 * * 1" },
+    { "path": "/api/cron/vendor-universe-refresh", "schedule": "0 3 1 */6 *" },
+    { "path": "/api/cron/reconcile-ai-credit", "schedule": "45 2 * * *" },
+    { "path": "/api/cron/stripe-webhook-health", "schedule": "0 */6 * * *" },
+    { "path": "/api/cron/auto-renewal-reminder", "schedule": "0 7 * * *" },
+    { "path": "/api/cron/prune-archived-images", "schedule": "15 4 * * *" },
+    { "path": "/api/cron/helper-health", "schedule": "*/15 * * * *" },
+    { "path": "/api/cron/camera-health", "schedule": "7 * * * *" },
+    { "path": "/api/cron/camera-results-sweep", "schedule": "7,22,37,52 * * * *" },
+    { "path": "/api/cron/camera-scorecard", "schedule": "30 6 * * 1" },
+    { "path": "/api/cron/retailer-order-sync", "schedule": "* * * * *" },
+    { "path": "/api/cron/low-stock-sweep", "schedule": "* * * * *" }
+  ]
+}

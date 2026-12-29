@@ -1,0 +1,207 @@
+{
+  "pages": {
+    "populated": {
+      "items": [
+        {
+          "id": "11111111-1111-4111-8111-111111111111",
+          "source": "inference_result",
+          "capturedAt": "2026-10-12T12:00:00.000Z",
+          "cameraLabel": "Supply",
+          "roomId": "44444444-4444-4444-8444-444444444444",
+          "roomName": "Supply",
+          "imageUrl": null,
+          "question": "This camera reading is waiting for a person to confirm what was taken or added. Check the shelf and how many packages moved. Confirm only if you know what happened. Camera read: Blue River Hand Soap",
+          "issues": [],
+          "changes": [
+            {
+              "changeIndex": 3,
+              "kind": "delta",
+              "inventoryItemId": null,
+              "suggestedItemId": "33333333-3333-4333-8333-333333333333",
+              "itemName": "Hand Soap",
+              "quantity": 2,
+              "direction": "add",
+              "confidence": 0.91,
+              "ambiguous": false,
+              "willApply": true,
+              "needsItemChoice": false
+            }
+          ]
+        },
+        {
+          "id": "55555555-5555-4555-8555-555555555555",
+          "source": "inference_result",
+          "capturedAt": "2026-10-12T12:01:00.000Z",
+          "cameraLabel": "Supply",
+          "roomId": "44444444-4444-4444-8444-444444444444",
+          "roomName": "Supply",
+          "imageUrl": null,
+          "question": "The camera saw Hand Soap taken but could not count them. Check the shelf and set how many before you confirm. Camera read: Blue River Hand Soap",
+          "issues": [],
+          "changes": [
+            {
+              "changeIndex": 3,
+              "kind": "delta",
+              "inventoryItemId": null,
+              "suggestedItemId": "33333333-3333-4333-8333-333333333333",
+              "itemName": "Hand Soap",
+              "quantity": 0,
+              "direction": "remove",
+              "confidence": 0,
+              "ambiguous": false,
+              "willApply": false,
+              "needsItemChoice": false
+            }
+          ]
+        }
+      ],
+      "nextCursor": null,
+      "total": 2
+    },
+    "empty": {
+      "items": [],
+      "nextCursor": null,
+      "total": 0
+    }
+  },
+  "items": {
+    "inference": {
+      "id": "11111111-1111-4111-8111-111111111111",
+      "source": "inference_result",
+      "capturedAt": "2026-10-12T12:00:00.000Z",
+      "cameraLabel": "Supply",
+      "roomId": "44444444-4444-4444-8444-444444444444",
+      "roomName": "Supply",
+      "imageUrl": null,
+      "question": "This camera reading is waiting for a person to confirm what was taken or added. Check the shelf and how many packages moved. Confirm only if you know what happened. Camera read: Blue River Hand Soap",
+      "issues": [],
+      "changes": [
+        {
+          "changeIndex": 3,
+          "kind": "delta",
+          "inventoryItemId": null,
+          "suggestedItemId": "33333333-3333-4333-8333-333333333333",
+          "itemName": "Hand Soap",
+          "quantity": 2,
+          "direction": "add",
+          "confidence": 0.91,
+          "ambiguous": false,
+          "willApply": true,
+          "needsItemChoice": false
+        }
+      ]
+    },
+    "uncheckedCount": {
+      "id": "55555555-5555-4555-8555-555555555555",
+      "source": "inference_result",
+      "capturedAt": "2026-10-12T12:01:00.000Z",
+      "cameraLabel": "Supply",
+      "roomId": "44444444-4444-4444-8444-444444444444",
+      "roomName": "Supply",
+      "imageUrl": null,
+      "question": "The camera saw Hand Soap taken but could not count them. Check the shelf and set how many before you confirm. Camera read: Blue River Hand Soap",
+      "issues": [],
+      "changes": [
+        {
+          "changeIndex": 3,
+          "kind": "delta",
+          "inventoryItemId": null,
+          "suggestedItemId": "33333333-3333-4333-8333-333333333333",
+          "itemName": "Hand Soap",
+          "quantity": 0,
+          "direction": "remove",
+          "confidence": 0,
+          "ambiguous": false,
+          "willApply": false,
+          "needsItemChoice": false
+        }
+      ]
+    }
+  },
+  "extras": {
+    "oneTap": {
+      "question": "Blue River Hand Soap isn’t on Supply’s list.",
+      "add": {
+        "name": "Blue River Hand Soap",
+        "packageType": "bottle",
+        "unitOne": "bottle",
+        "unitMany": "bottles",
+        "primary": true,
+        "ask": "confirm_added",
+        "shelfCount": 2
+      },
+      "unitSwitch": null
+    },
+    "addedSince": {
+      "question": "You added Hand Soap to Supply after the camera saw this. If it is the same product, its count already includes it — tap Dismiss.",
+      "add": {
+        "name": "Blue River Hand Soap",
+        "packageType": "bottle",
+        "unitOne": "bottle",
+        "unitMany": "bottles",
+        "primary": false,
+        "ask": "count_on_shelf",
+        "shelfCount": null
+      },
+      "unitSwitch": null
+    },
+    "unitSwitch": {
+      "question": null,
+      "add": {
+        "name": "Blue River Hand Soap",
+        "packageType": "bottle",
+        "unitOne": "bottle",
+        "unitMany": "bottles",
+        "primary": false,
+        "ask": "count_on_shelf",
+        "shelfCount": null
+      },
+      "unitSwitch": {
+        "kind": "count_in_package",
+        "itemId": "33333333-3333-4333-8333-333333333333",
+        "itemName": "Hand Soap",
+        "packageType": "bottle",
+        "packageOne": "bottle",
+        "packageMany": "bottles",
+        "quantityOnHand": 6
+      }
+    },
+    "countedInCases": {
+      "question": null,
+      "add": {
+        "name": "Blue River Hand Soap",
+        "packageType": "bottle",
+        "unitOne": "bottle",
+        "unitMany": "bottles",
+        "primary": false,
+        "ask": "count_on_shelf",
+        "shelfCount": null
+      },
+      "unitSwitch": {
+        "kind": "counted_in_other_unit",
+        "itemId": "33333333-3333-4333-8333-333333333333",
+        "itemName": "Hand Soap",
+        "packageMany": "bottles",
+        "unitMany": "cases"
+      }
+    },
+    "uncheckedAdd": {
+      "question": "Blue River Hand Soap isn’t on Supply’s list.",
+      "add": {
+        "name": "Blue River Hand Soap",
+        "packageType": "bottle",
+        "unitOne": "bottle",
+        "unitMany": "bottles",
+        "primary": true,
+        "ask": "count_on_shelf",
+        "shelfCount": null
+      },
+      "unitSwitch": null
+    },
+    "empty": {
+      "question": null,
+      "add": null,
+      "unitSwitch": null
+    }
+  }
+}

@@ -1,0 +1,167 @@
+begin;
+\ir setup.sql
+select no_plan();
+create temp table source_orgs as select 'a' name,* from test_make_org('source-a') union all select 'b',* from test_make_org('source-b') union all select 'staff',* from test_make_org('source-staff');
+update public.users set role='staff',organization_id=(select org_id from source_orgs where name='a') where id=(select user_id from source_orgs where name='staff');
+create temp table source_results(name text primary key,value jsonb);
+grant select on source_orgs to authenticated,service_role;
+grant all on source_results to authenticated,service_role;
+create function pg_temp.connection_input(p_provider text default 'file') returns jsonb language sql as $$
+ select jsonb_build_object('provider',p_provider,'purpose','purchasing','accountKey',case when p_provider='gmail' then 'accounts@example.test' else 'purchasing-test' end,
+ 'consent',case when p_provider='gmail' then '{"version":"gmail-consent-v1","folders":"inbox","historyDays":30,"purpose":"invoice_and_order_evidence","retention":"transient_body_retained_business_evidence","acknowledged":true}'::jsonb else jsonb_build_object('version','source-rights-v1') end,'ownAnalytics',true,'ownPersonalization',false)
+$$;
+create function pg_temp.obj(p_delivery text default 'webhook-1',p_revision text default 'r1',p_amount text default '2') returns jsonb language sql as $$
+ select jsonb_build_object('objectId','sale-1','revision',p_revision,'deliveryId',p_delivery,'effectiveAt','2025-01-02T00:00:00Z','payload',jsonb_build_object('cumulativeQuantity',p_amount))
+$$;
+create function pg_temp.connection_id(p_name text default 'file') returns uuid language sql as $$ select (value#>>'{}')::uuid from source_results where name=p_name $$;
+create function pg_temp.token() returns uuid language sql as $$ select (value->>'token')::uuid from source_results where name='lease' $$;
+create function pg_temp.service() returns void language plpgsql as $$ begin
+ perform set_config('request.jwt.claims','{"role":"service_role"}',true);
+ perform set_config('request.jwt.claim.sub','',true);
+ execute 'set local role service_role';
+end $$;
+
+select ok(not has_table_privilege('authenticated','public.source_credentials','SELECT'),'users cannot read ciphertext or tokens');
+select ok(not has_table_privilege('service_role','public.source_credentials','SELECT,INSERT,UPDATE,DELETE'),'workers use protected credential operations only');
+select ok(not has_table_privilege('authenticated','public.source_intake','SELECT,INSERT,UPDATE,DELETE'),'retained inputs have no direct API access');
+select ok(not has_function_privilege('authenticated','public.source_accept_page_v1(uuid,uuid,bigint,jsonb,jsonb)','EXECUTE'),'users cannot impersonate provider intake');
+select ok(not has_function_privilege('service_role','public.source_accept_object_v1(uuid,jsonb)','EXECUTE'),'worker cannot bypass page lease/rights');
+select ok(not has_function_privilege('service_role','public.import_purchase_record_v1(jsonb)','EXECUTE'),'source worker still cannot post arbitrary financial input');
+select ok(not has_function_privilege('authenticated','public.import_purchase_record_v1(jsonb)','EXECUTE'),'original PM667 denied primitive remains denied');
+select test_set_auth_uid((select user_id from source_orgs where name='a'));
+select throws_ok($$select public.source_connection_create_v1(pg_temp.connection_input()||'{"organizationId":"00000000-0000-4000-8000-000000000001"}')$$,'22023','invalid: Explicit source rights required','tenant input is refused');
+select throws_ok($$select public.source_connection_create_v1(pg_temp.connection_input()||'{"ownAnalytics":false}')$$,'22023','invalid: Explicit source rights required','explicit source rights required');
+insert into source_results values('file',to_jsonb(public.source_connection_create_v1(pg_temp.connection_input())));
+select is(public.source_connection_create_v1(pg_temp.connection_input()),pg_temp.connection_id(),'retry creates one connection');
+select is(public.source_health_v1()->0->>'status','active','native file source can accept authorized uploads');
+insert into source_results values('gmail',to_jsonb(public.source_connection_create_v1(pg_temp.connection_input('gmail'))));
+select is(public.source_health_v1()->1->>'status','pending','unverified external grant never becomes active');
+reset role;
+select test_set_auth_uid((select user_id from source_orgs where name='b'));
+select is(public.source_health_v1(),'[]'::jsonb,'other tenant cannot see source health');
+select throws_ok($$select public.source_control_v1(pg_temp.connection_id(),'disconnect')$$,'42501','forbidden: Source unavailable','other tenant cannot control source');
+reset role;
+select test_set_auth_uid((select user_id from source_orgs where name='staff'));
+select throws_ok($$select public.source_connection_create_v1(pg_temp.connection_input())$$,'42501','forbidden: Source permission required','staff cannot authorize source');
+reset role;
+select pg_temp.service();
+select throws_ok($$select public.source_worker_lease_v1(pg_temp.connection_id('gmail'),'gmail')$$,'42501','forbidden: Source unavailable','pending provider grant cannot be consumed');
+select throws_ok($$select public.source_worker_lease_v1(pg_temp.connection_id(),'square')$$,'42501','forbidden: Source unavailable','provider cannot switch connection kind');
+insert into source_results values('lease',public.source_worker_lease_v1(pg_temp.connection_id(),'file'));
+select is((select value->>'organizationId' from source_results where name='lease'),(select org_id::text from source_orgs where name='a'),'worker tenant derives from stored source');
+select is(public.source_worker_lease_v1(pg_temp.connection_id(),'file'),null::jsonb,'competing worker gets no lease');
+select throws_ok($$select public.source_accept_page_v1(pg_temp.connection_id(),gen_random_uuid(),0,'{}','[]')$$,'42501','forbidden: Source lease or authorization expired','unknown lease rejected');
+-- Fault before commit: neither object, delivery nor checkpoint survives.
+savepoint before_page;
+select public.source_accept_page_v1(pg_temp.connection_id(),pg_temp.token(),0,'{"cursor":"p1"}',jsonb_build_array(pg_temp.obj()));
+rollback to savepoint before_page;
+reset role;
+select is((select count(*) from public.source_intake),0::bigint,'crash before commit loses no acknowledged object');
+select is((select checkpoint_version from public.source_connections where id=pg_temp.connection_id()),0::bigint,'checkpoint did not advance without acceptance');
+select pg_temp.service();
+insert into source_results values('page',public.source_accept_page_v1(pg_temp.connection_id(),pg_temp.token(),0,'{"cursor":"p1"}',jsonb_build_array(pg_temp.obj())));
+select throws_ok($$select public.source_accept_page_v1(pg_temp.connection_id(),pg_temp.token(),0,'{"cursor":"p1"}',jsonb_build_array(pg_temp.obj()))$$,'23505','conflict: Source checkpoint changed','lost ack cannot advance a stale checkpoint');
+select public.source_accept_page_v1(pg_temp.connection_id(),pg_temp.token(),1,'{"cursor":"p2"}',jsonb_build_array(pg_temp.obj('poll-1')));
+reset role;
+select is((select count(*) from public.source_intake),1::bigint,'webhook plus poll converge on the same revision');
+select is((select count(*) from public.source_deliveries),2::bigint,'delivery identity stays separate');
+select pg_temp.service();
+select throws_ok($$select public.source_accept_page_v1(pg_temp.connection_id(),pg_temp.token(),2,'{}',jsonb_build_array(pg_temp.obj('poll-2','r1','3')))$$,'23505','conflict: Source revision changed','same revision cannot silently change quantity');
+select throws_ok($$select public.source_accept_page_v1(pg_temp.connection_id(),pg_temp.token(),2,'{}',jsonb_build_array(pg_temp.obj('poll-1','r2','3')))$$,'23505','conflict: Delivery identity changed','same delivery cannot impersonate a revision');
+select public.source_accept_page_v1(pg_temp.connection_id(),pg_temp.token(),2,'{"cursor":"p3"}',jsonb_build_array(pg_temp.obj('poll-2','r2','3')));
+reset role;
+select is((select count(*) from public.source_intake),2::bigint,'new economic revision retained for consumer reconciliation');
+select is((select count(*) from public.spend_events),0::bigint,'intake is not financial confirmation');
+select is((select count(*) from public.inventory_changes),0::bigint,'intake is not stock receipt');
+select pg_temp.service();
+insert into source_results values('claim',public.source_claim_v1(pg_temp.connection_id(),pg_temp.token()));
+select public.source_fail_v1(pg_temp.connection_id(),pg_temp.token(),(select (value->>'intakeId')::uuid from source_results where name='claim'),'provider_unavailable');
+reset role;
+select ok((select retry_at>clock_timestamp() from public.source_intake where id=(select (value->>'intakeId')::uuid from source_results where name='claim')),'failure has bounded delayed retry');
+select is((select attempts from public.source_intake where id=(select (value->>'intakeId')::uuid from source_results where name='claim')),1,'attempt persisted');
+-- Simulate five worker crashes after durable claim; expired work is dead-lettered.
+update public.source_intake set attempts=5,state='processing',lease_until=clock_timestamp()-interval '1 second' where id=(select (value->>'intakeId')::uuid from source_results where name='claim');
+select pg_temp.service();
+select public.source_claim_v1(pg_temp.connection_id(),pg_temp.token());
+reset role;
+select is((select state from public.source_intake where id=(select (value->>'intakeId')::uuid from source_results where name='claim')),'failed','crash loop is bounded at five attempts');
+select test_set_auth_uid((select user_id from source_orgs where name='a'));
+select is(public.source_health_v1()->0->>'failed','1','failed work visible without payload');
+select public.source_control_v1(pg_temp.connection_id(),'retry');
+reset role;
+select is((select state from public.source_intake where id=(select (value->>'intakeId')::uuid from source_results where name='claim')),'pending','explicit operator recovery retains source identity');
+select test_set_auth_uid((select user_id from source_orgs where name='a'));
+select public.source_control_v1(pg_temp.connection_id(),'pause');
+reset role;
+select pg_temp.service();
+select throws_ok($$select public.source_accept_page_v1(pg_temp.connection_id(),pg_temp.token(),3,'{}','[]')$$,'42501','forbidden: Source lease or authorization expired','pause invalidates in-flight lease');
+reset role;
+select test_set_auth_uid((select user_id from source_orgs where name='a'));
+select public.source_control_v1(pg_temp.connection_id(),'resume');
+reset role;
+update public.role_capabilities set granted=false where role='owner' and capability='invoice.confirm';
+select pg_temp.service();
+select throws_ok($$select public.source_worker_lease_v1(pg_temp.connection_id(),'file')$$,'42501','forbidden: Source unavailable','revoked operator capability blocks worker too');
+reset role;
+update public.role_capabilities set granted=true where role='owner' and capability='invoice.confirm';
+select pg_temp.service();
+update source_results set value=public.source_worker_lease_v1(pg_temp.connection_id(),'file') where name='lease';
+reset role;
+update public.users set removed_at=clock_timestamp() where id=(select user_id from source_orgs where name='a');
+select pg_temp.service();
+select throws_ok($$select public.source_worker_lease_v1(pg_temp.connection_id(),'file')$$,'42501','forbidden: Source unavailable','soft-removed operator cannot acquire a worker lease');
+select throws_ok($$select public.source_accept_page_v1(pg_temp.connection_id(),pg_temp.token(),3,'{}','[]')$$,'42501','forbidden: Source lease or authorization expired','soft removal fences an already acquired worker lease');
+reset role;
+update public.users set removed_at=null where id=(select user_id from source_orgs where name='a');
+update public.organizations set deleted_at=clock_timestamp() where id=(select org_id from source_orgs where name='a');
+select pg_temp.service();
+select throws_ok($$select public.source_worker_lease_v1(pg_temp.connection_id(),'file')$$,'42501','forbidden: Source unavailable','deleted tenant cannot acquire a worker lease');
+select throws_ok($$select public.source_accept_page_v1(pg_temp.connection_id(),pg_temp.token(),3,'{}','[]')$$,'42501','forbidden: Source lease or authorization expired','tenant deletion fences an already acquired worker lease');
+reset role;
+update public.organizations set deleted_at=null where id=(select org_id from source_orgs where name='a');
+select test_set_auth_uid((select user_id from source_orgs where name='a'));
+select public.source_control_v1(pg_temp.connection_id(),'disconnect');
+select is(public.source_health_v1()->0->>'status','disconnected','native disconnect has no external token to revoke');
+select throws_ok($$select public.source_control_v1(pg_temp.connection_id(),'resume')$$,'23505','conflict: Source authorization required','disconnect cannot silently reacquire rights');
+reset role;
+-- Ciphertext fixtures exercise SQL lifecycle only; Node tests authenticate real
+-- AES-GCM output. No provider credential/account is used by this suite.
+create function pg_temp.envelope() returns jsonb language sql as $$
+ select jsonb_build_object('version','source-aes256gcm-v1','keyId','test','iv',repeat('A',16),'tag',repeat('A',22)||'==','ciphertext','e30=')
+$$;
+select test_set_auth_uid((select user_id from source_orgs where name='a'));
+select public.begin_mailbox_oauth_v1((select org_id from source_orgs where name='a'),repeat('a',64),repeat('x',43),pg_temp.connection_input('gmail')->'consent');
+insert into source_results values('gmail-state',public.consume_mailbox_oauth_v2((select org_id from source_orgs where name='a'),repeat('a',64),repeat('x',43)));
+reset role;
+select pg_temp.service();
+insert into source_results values('gmail-bind',public.prepare_gmail_source_v1(repeat('a',64),(select value->>'proof' from source_results where name='gmail-state'),'accounts@example.test'));
+select is((select (value->>'connectionId')::uuid from source_results where name='gmail-bind'),pg_temp.connection_id('gmail'),'real OAuth binds the pending source');
+select throws_ok($$select public.source_credential_bind_v1(pg_temp.connection_id('gmail'),'gmail',99,pg_temp.envelope())$$,'42501',null,'generic binder cannot bypass Gmail OAuth');
+select throws_ok($$select public.complete_gmail_source_v1(repeat('a',64),(select value->>'proof' from source_results where name='gmail-state'),pg_temp.connection_id('gmail'),99,'1',pg_temp.envelope())$$,'42501','forbidden: Mailbox authorization changed','stale OAuth completion cannot restore a grant');
+select public.complete_gmail_source_v1(repeat('a',64),(select value->>'proof' from source_results where name='gmail-state'),pg_temp.connection_id('gmail'),(select (value->>'generation')::bigint from source_results where name='gmail-bind'),'1',pg_temp.envelope());
+update source_results set value=public.source_worker_lease_v1(pg_temp.connection_id('gmail'),'gmail') where name='lease';
+select is(public.source_credential_read_v1(pg_temp.connection_id('gmail'),pg_temp.token())->>'usage','capture','active grant read is bound to worker lease');
+select throws_ok($$select public.source_credential_save_v1(pg_temp.connection_id('gmail'),pg_temp.token(),0,pg_temp.envelope())$$,'23505','conflict: Source credential changed','stale refresh CAS is refused');
+select public.source_credential_save_v1(pg_temp.connection_id('gmail'),pg_temp.token(),1,pg_temp.envelope());
+select is(public.source_credential_read_v1(pg_temp.connection_id('gmail'),pg_temp.token())->>'version','2','refresh commits one credential version');
+select throws_ok($$select public.source_credential_save_v1(pg_temp.connection_id('gmail'),pg_temp.token(),1,pg_temp.envelope())$$,'23505','conflict: Source credential changed','competing refresh cannot overwrite the winner');
+reset role;
+select test_set_auth_uid((select user_id from source_orgs where name='a'));
+select public.source_control_v1(pg_temp.connection_id('gmail'),'disconnect');
+select is(public.source_health_v1()->1->>'status','revocation_pending','jobs stop while grant revocation is pending');
+select ok(public.source_health_v1()::text not like '%ciphertext%','health never exposes protected grant');
+reset role;
+-- The former operator loses membership before the revoke worker starts.
+update public.users set role='staff' where id=(select user_id from source_orgs where name='a');
+select pg_temp.service();
+select throws_ok($$select public.source_credential_read_v1(pg_temp.connection_id('gmail'),pg_temp.token())$$,'42501','forbidden: Source lease or authorization expired','disconnect fenced the old capture token');
+update source_results set value=public.source_worker_lease_v1(pg_temp.connection_id('gmail'),'gmail') where name='lease';
+select is(public.source_credential_read_v1(pg_temp.connection_id('gmail'),pg_temp.token())->>'usage','revoke_only','removed operator cannot strand a revoke-only grant');
+select throws_ok($$select public.source_accept_page_v1(pg_temp.connection_id('gmail'),pg_temp.token(),0,'{}','[]')$$,'23505','conflict: Source checkpoint changed','revoke-only lease cannot accept capture');
+select throws_ok($$select public.source_credential_save_v1(pg_temp.connection_id('gmail'),pg_temp.token(),2,pg_temp.envelope())$$,'42501','forbidden: Source is inactive','revoke-only lease cannot refresh grant');
+select public.source_revoked_v1(pg_temp.connection_id('gmail'),pg_temp.token());
+reset role;
+select is((select count(*) from public.source_credentials where connection_id=pg_temp.connection_id('gmail')),0::bigint,'successful provider revocation purges protected credential');
+select is((select status from public.source_connections where id=pg_temp.connection_id('gmail')),'disconnected','revocation completion persists');
+select * from finish();
+rollback;

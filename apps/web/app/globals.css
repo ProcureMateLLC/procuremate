@@ -1,0 +1,381 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* Desktop authentication is a focused app screen. The public browser pages
+   keep their marketing layout; the existing preload marker selects this shell. */
+html[data-procuremate-desktop='true'] .pm-auth-screen {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  min-height: 100dvh;
+  padding: 32px 24px;
+  background: hsl(var(--background));
+}
+
+html[data-procuremate-desktop='true'] .pm-auth-promo {
+  display: none;
+}
+
+html[data-procuremate-desktop='true'] .pm-auth-content {
+  width: 100%;
+  max-width: 384px;
+  padding: 0;
+  background: transparent;
+}
+
+html[data-procuremate-desktop='true'] .pm-auth-logo {
+  display: flex;
+  justify-content: center;
+  margin-bottom: 32px;
+}
+
+html[data-procuremate-desktop='true'] .pm-auth-heading {
+  text-align: center;
+  margin-bottom: 24px;
+}
+
+html[data-procuremate-desktop='true'] .pm-auth-screen h1 {
+  font-size: 26px;
+  line-height: 1.25;
+}
+
+html[data-procuremate-desktop='true'] .pm-auth-recovery .pm-auth-content {
+  margin-top: 0;
+}
+
+@media (max-height: 700px) {
+  html[data-procuremate-desktop='true'] .pm-auth-screen {
+    justify-content: flex-start;
+    padding-block: 24px;
+  }
+}
+
+.pm-legacy-mac-upgrade {
+  position: relative;
+  z-index: 1000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 12px 20px;
+  background: var(--pm-navy, #00143f);
+  color: white;
+  font-size: 14px;
+  line-height: 1.4;
+}
+
+.pm-legacy-mac-upgrade svg {
+  width: 19px;
+  height: 19px;
+  flex: 0 0 auto;
+  color: var(--pm-aqua, #6ff1f4);
+}
+
+.pm-legacy-mac-upgrade p {
+  margin: 0;
+}
+
+.pm-legacy-mac-upgrade a {
+  flex: 0 0 auto;
+  border-bottom: 1px solid currentColor;
+  color: var(--pm-aqua, #6ff1f4);
+  font-weight: 700;
+  text-decoration: none;
+}
+
+@media (max-width: 700px) {
+  .pm-legacy-mac-upgrade {
+    align-items: flex-start;
+    flex-wrap: wrap;
+    justify-content: flex-start;
+    padding-inline: 16px;
+  }
+}
+
+/*
+ * ProcureMate brand-aligned theme.
+ * - All shadcn semantic tokens are mapped to brand colors.
+ * - Tabular figures enabled globally (DM Sans supports OpenType `tnum`).
+ */
+
+@layer base {
+  :root {
+    /* Brand palette (HSL, space-separated for Tailwind hsl(var(--token))) */
+    --aqua: 181 86% 70%; /* #6FF1F4 */
+    --navy: 222 100% 12%; /* #00143F */
+    --green: 177 89% 15%; /* #044744 */
+
+    /* shadcn semantic tokens — derived from brand */
+    --background: 0 0% 100%; /* white */
+    --foreground: 222 65% 12%; /* #0b1733 (--pm-ink) */
+    --card: 0 0% 100%;
+    --card-foreground: 222 65% 12%;
+
+    --primary: 181 86% 70%; /* aqua CTAs */
+    --primary-foreground: 222 100% 12%; /* navy on aqua */
+
+    --secondary: 192 60% 96%; /* aqua-tint #EFF9FA */
+    --secondary-foreground: 222 100% 12%;
+
+    --muted: 192 60% 96%;
+    --muted-foreground: 222 21% 37%; /* #4b5772 (--pm-ink-2) */
+
+    --accent: 184 80% 95%; /* aqua soft #E5FBFC */
+    --accent-foreground: 222 65% 12%;
+
+    --destructive: 0 70% 42%;
+    --destructive-foreground: 0 0% 100%;
+
+    --border: 214 32% 91%;
+    --input: 214 32% 91%;
+    --ring: 181 86% 70%;
+
+    --radius: 10px;
+
+    /*
+     * Status tokens — also exposed as raw hex CSS variables so charts (SVG
+     * stopColor / stroke) and other non-Tailwind contexts can reference them
+     * without hardcoding hex.
+     */
+    --color-aqua: #6ff1f4;
+    --color-navy: #00143f;
+    --color-green: #044744;
+    --color-success: #044744;
+    --color-warning: #b45309;
+    --color-danger: #b91c1c;
+
+    /*
+     * Neutral `--pm-*` scale. These are also declared in (app)/design.css, which
+     * is UNLAYERED and therefore outranks these `@layer base` values regardless
+     * of source order — so design.css keeps ownership of the in-app values and
+     * the dark-theme overrides. (Wrapping design.css in a layer would silently
+     * invert that.) They are duplicated here because shared primitives
+     * — Input, Select, Spinner — reference them, and the auth pages (/login,
+     * /signup, /forgot-password) sit outside the (app) group and never load
+     * design.css. Without these, `border-[var(--pm-line)]` resolved to nothing
+     * and fell back to currentColor, painting every auth input with a heavy navy
+     * border instead of a hairline.
+     */
+    --pm-line: #dddddd;
+    --pm-line-soft: #ededed;
+    --pm-elev: #ffffff;
+    --pm-surface: #f7f7f7;
+    --pm-ink: #0b1733;
+    --pm-ink-2: #4b5772;
+    --pm-ink-3: #5f6984;
+    --pm-aqua: #6ff1f4;
+    --pm-navy: #00143f;
+  }
+
+  /*
+   * Dark theme for the shadcn/Tailwind semantic tokens. The `.pm-*` system
+   * (design.css) already adapts on [data-theme='dark']; this mirrors that for
+   * the Tailwind layer so bg-card / bg-background / border-border / bg-muted /
+   * text-foreground / text-muted-foreground follow the same navy palette
+   * (values track the --pm-* dark colors). Only the full 'dark' theme flips;
+   * 'mid' keeps light content with a navy rail.
+   */
+  [data-theme='dark'] {
+    --background: 222 100% 12%; /* #00153f  (--pm-bg) */
+    --foreground: 222 45% 96%; /* #f2f5fb  (--pm-ink) */
+    --card: 221 64% 19%; /* #11244f  (--pm-elev) */
+    --card-foreground: 222 45% 96%;
+
+    --primary: 181 86% 70%; /* aqua CTAs stay aqua */
+    --primary-foreground: 222 100% 12%;
+
+    --secondary: 222 77% 17%; /* #0a1f4d  (--pm-surface) */
+    --secondary-foreground: 222 45% 96%;
+
+    --muted: 222 77% 17%;
+    --muted-foreground: 224 35% 76%; /* #aeb9d8  (--pm-ink-2) */
+
+    --accent: 222 70% 22%;
+    --accent-foreground: 222 45% 96%;
+
+    --destructive: 0 72% 60%; /* lift for contrast on navy */
+    --destructive-foreground: 0 0% 100%;
+
+    --border: 224 40% 27%; /* #2a3962  (--pm-line) */
+    --input: 224 40% 27%;
+    --ring: 181 86% 70%;
+  }
+
+  * {
+    @apply border-border;
+  }
+
+  body {
+    @apply bg-background font-sans text-foreground antialiased;
+    font-feature-settings:
+      'rlig' 1,
+      'calt' 1,
+      'tnum' 1;
+  }
+
+  .tabular-nums {
+    font-variant-numeric: tabular-nums;
+  }
+
+  /*
+   * Honor `prefers-reduced-motion` for the brand live indicator: it collapses
+   * to a static state when the user has reduced motion enabled.
+   */
+  @media (prefers-reduced-motion: reduce) {
+    .animate-aqua-pulse {
+      animation: none !important;
+    }
+  }
+}
+
+@layer components {
+  /*
+   * Brand "p" texture background — uses the official PM_Texture_01 asset
+   * (public/brand/texture-01-sm.png) as a CSS mask so the pattern can be
+   * tinted to any brand color via the ::before's background-color. The host
+   * element gets the solid backdrop; the mask paints the cluster on top.
+   *
+   * Children render above the texture via ::before's negative z-index. Hosts
+   * that already have absolutely-positioned descendants are unaffected
+   * because we only insert a pseudo-element, not rearrange the box.
+   */
+  .brand-pattern-navy,
+  .brand-pattern-aqua {
+    position: relative;
+    isolation: isolate;
+  }
+
+  .brand-pattern-navy {
+    background-color: #00143f;
+  }
+  .brand-pattern-aqua {
+    background-color: #e5fbfc;
+  }
+
+  .brand-pattern-navy::before,
+  .brand-pattern-aqua::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    z-index: -1;
+    -webkit-mask-image: url('/brand/texture-01-sm.png');
+    mask-image: url('/brand/texture-01-sm.png');
+    -webkit-mask-repeat: repeat;
+    mask-repeat: repeat;
+    /* One "p" in the source ≈ 130×280px. We render at ~80×170 per mark by
+       tiling the full 1200×1126 source at a comfortably large size so the
+       motif reads as a calm wallpaper, not a busy mosaic. */
+    -webkit-mask-size: 720px 676px;
+    mask-size: 720px 676px;
+    -webkit-mask-position: center;
+    mask-position: center;
+  }
+
+  .brand-pattern-navy::before {
+    background-color: #6ff1f4; /* aqua tint over navy */
+    opacity: 0.1;
+  }
+  .brand-pattern-aqua::before {
+    background-color: #00143f; /* navy tint over aqua-soft */
+    opacity: 0.08;
+  }
+
+  /* Dark mode: the light aqua-soft fill leaves themed (light) text invisible.
+     Use a dark elevated panel with a faint aqua watermark, like the navy variant. */
+  [data-theme='dark'] .brand-pattern-aqua {
+    background-color: var(--pm-elev);
+  }
+  [data-theme='dark'] .brand-pattern-aqua::before {
+    background-color: var(--pm-aqua);
+    opacity: 0.08;
+  }
+}
+
+/* ── Tooltip (Radix) ──────────────────────────────────────────────────
+   Branded hint bubble for icon-only controls, rendered via the <Tooltip>
+   primitive (components/ui/tooltip.tsx). Lives in globals.css (not the
+   (app)-scoped design.css) so the primitive is truly drop-in anywhere —
+   authed app, auth, marketing. Inside the app the brand tokens are present
+   and it tracks [data-theme] (dark mode inverts the surface); outside, the
+   fallbacks render a sensible dark bubble. z-index clears modal overlays
+   (max 100) so a tooltip on a dialog's close button stays visible. */
+.pm-tooltip {
+  z-index: 120;
+  max-width: 16rem;
+  padding: 6px 9px;
+  border-radius: var(--radius-sm, 8px);
+  background: var(--pm-ink, #0b1733);
+  color: var(--pm-bg, #ffffff);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.3;
+  box-shadow: var(--pm-shadow, 0 6px 20px rgba(0, 0, 0, 0.1));
+  user-select: none;
+  animation: pm-tooltip-in 0.12s ease-out;
+}
+.pm-tooltip-arrow {
+  fill: var(--pm-ink, #0b1733);
+}
+@keyframes pm-tooltip-in {
+  from {
+    opacity: 0;
+    transform: translateY(2px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pm-tooltip {
+    animation: none;
+  }
+}
+
+/* ─── Spinner ─────────────────────────────────────────────────
+   The one spinning indicator in the app, backing <Spinner>. It lives in
+   globals.css (root layout) rather than the (app) design.css because the auth
+   pages — /login, /signup, /forgot-password — sit outside the (app) route group
+   and never load that file.
+
+   Size comes from `--pm-spinner-size` (default 16px) so one class covers every
+   size. `.is-oncolor` follows currentColor, for spinners on an aqua or navy fill
+   where the aqua ring would otherwise vanish into the background. */
+.pm-spinner {
+  --pm-spinner-size: 16px;
+  display: inline-block;
+  flex: none;
+  width: var(--pm-spinner-size);
+  height: var(--pm-spinner-size);
+  border-radius: 50%;
+  border: 2px solid rgba(111, 241, 244, 0.25);
+  border-top-color: var(--color-aqua, #6ff1f4);
+  animation: pm-spin 0.55s linear infinite;
+}
+.pm-spinner.is-oncolor {
+  border-color: rgba(0, 20, 63, 0.2);
+  border-top-color: currentColor;
+}
+@keyframes pm-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  /* A spinner that doesn't move conveys nothing, so slow it right down rather
+     than stopping it. Spinners sit in a role="status" region, so the state is
+     still conveyed non-visually. */
+  .pm-spinner {
+    animation-duration: 2.4s;
+  }
+}
+
+/* A quieter brand watermark for first-run screens (onboarding, empty states), so the
+   pattern stays behind the content, including long forms (PM-642). */
+.brand-pattern-quiet::before,
+[data-theme='dark'] .brand-pattern-quiet::before {
+  opacity: 0.025;
+}

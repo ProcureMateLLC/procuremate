@@ -1,0 +1,14 @@
+export * from './verticals';
+export * from './domain';
+export * from './mobile';
+export * from './mobile-audit';
+export * from './mobile-room-qr';
+export * from './chat';
+export * from './ai-credit';
+export * from './money';
+export * from './exact-money';
+export * from './invoice-document';
+export * from './purchase-confirmation';
+export * from './legal-consent';
+export * from './camera-privacy';
+export type { Database, Json, Tables, TablesInsert, TablesUpdate, Enums } from './database.types';

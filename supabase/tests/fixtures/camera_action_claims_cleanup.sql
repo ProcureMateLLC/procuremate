@@ -1,0 +1,10 @@
+create temp table action_claim_products as select canonical_item_id from inventory_items where organization_id='b9100000-0000-4000-8000-000000000001';
+delete from camera_attribution.commits where organization_id='b9100000-0000-4000-8000-000000000001';
+delete from camera_attribution.observations where organization_id='b9100000-0000-4000-8000-000000000001';
+delete from camera_attribution.actions where organization_id='b9100000-0000-4000-8000-000000000001';
+delete from camera_attribution.areas where organization_id='b9100000-0000-4000-8000-000000000001';
+delete from inference_results where organization_id='b9100000-0000-4000-8000-000000000001';
+delete from organizations where id='b9100000-0000-4000-8000-000000000001';
+delete from canonical_items where id in(select canonical_item_id from action_claim_products);
+delete from auth.users where id='b9700000-0000-4000-8000-000000000001';
+drop table action_claim_products;

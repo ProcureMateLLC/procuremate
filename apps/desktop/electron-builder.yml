@@ -1,0 +1,84 @@
+appId: com.procuremate.app
+productName: ProcureMate
+copyright: Copyright © 2026 ProcureMate
+artifactName: ProcureMate-${os}-${arch}.${ext}
+asar: true
+afterPack: scripts/harden.cjs
+
+directories:
+  output: release
+  buildResources: ../../agent/installer/brand
+
+files:
+  - dist/**/*
+  - static/**/*
+  - package.json
+
+extraResources:
+  - from: ../../agent/dist/ProcureMateCameraHelper
+    to: camera-helper
+    filter:
+      - '**/*'
+  - from: ../../agent/installer/brand
+    to: brand
+    filter:
+      - pm-mark.png
+
+  - from: ../../agent/installer/windows/procuremate.ico
+    to: brand/procuremate.ico
+
+protocols:
+  - name: ProcureMate
+    schemes:
+      - procuremate
+
+win:
+  target:
+    - target: nsis
+      arch:
+        - x64
+  icon: ../../agent/installer/windows/procuremate.ico
+  signExts:
+    - .exe
+  publish:
+    provider: github
+    owner: ProcureMateLLC
+    repo: procuremate-releases
+    channel: latest
+    tagNamePrefix: desktop-v
+    releaseType: draft
+
+mac:
+  target:
+    - dmg
+    - zip
+  icon: ../../agent/installer/macos/procuremate.icns
+  category: public.app-category.business
+  hardenedRuntime: true
+  entitlements: scripts/entitlements.mac.plist
+  entitlementsInherit: scripts/entitlements.mac.inherit.plist
+  gatekeeperAssess: false
+  extendInfo:
+    NSLocalNetworkUsageDescription: ProcureMate finds and monitors cameras on this network to propose inventory changes for review.
+    NSCameraUsageDescription: ProcureMate uses this Mac's camera only when you choose to take a shelf photo.
+    NSMicrophoneUsageDescription: ProcureMate uses the microphone only when you choose voice input.
+  publish:
+    provider: github
+    owner: ProcureMateLLC
+    repo: procuremate-releases
+    channel: latest-${arch}
+    tagNamePrefix: desktop-v
+    releaseType: draft
+
+# The app inside is signed/notarized; the DMG is a distribution container.
+dmg:
+  sign: false
+
+nsis:
+  include: scripts/installer.nsh
+  oneClick: false
+  perMachine: false
+  allowToChangeInstallationDirectory: false
+  createDesktopShortcut: true
+  createStartMenuShortcut: true
+  deleteAppDataOnUninstall: false

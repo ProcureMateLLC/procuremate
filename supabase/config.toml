@@ -1,0 +1,77 @@
+project_id = "abcdefghijklmnopqrst"
+
+[api]
+enabled = true
+port = 54321
+schemas = ["public", "storage"]
+
+[db]
+port = 54322
+shadow_port = 54320
+major_version = 17
+
+[storage]
+enabled = true
+file_size_limit = "10MiB"
+
+[auth]
+enabled = true
+site_url = "http://localhost:3000"
+# /auth/confirm is the cross-device email landing (token_hash + verifyOtp);
+# /auth/callback stays the PKCE path for OAuth. Prod keeps its own
+# dashboard-managed allowlist — it must include both.
+additional_redirect_urls = [
+  "http://localhost:3000/auth/callback",
+  "http://localhost:3000/auth/confirm",
+]
+jwt_expiry = 3600
+enable_signup = true
+
+[auth.email]
+enable_signup = true
+double_confirm_changes = true
+enable_confirmations = false
+
+# NO [auth.email.smtp] BLOCK HERE, DELIBERATELY.
+#
+# Auth email should go through Resend rather than Supabase's built-in shared
+# sender (rate-limited to a handful an hour, from a supabase.io address), but
+# that has to be configured in the DASHBOARD, per environment — not here.
+#
+# This file is applied to Supabase preview branches too, and they have no
+# RESEND_API_KEY, so an `env(...)` SMTP password resolves to empty and Supabase
+# rejects the whole config: "Custom SMTP required to configure SMTP_SENDER_NAME
+# … Missing SMTP_PASS fields." That fails the Supabase Preview check on every PR,
+# including ones that never touch email. Since production SMTP is a dashboard
+# step regardless, putting it here buys nothing and costs that.
+#
+# Setup steps for both prod and local: docs/email.md.
+
+# Sent by supabase.auth.signUp (app/api/auth/signup/route.ts). Uses TokenHash
+# through /auth/confirm so it works on any device and keeps the visible link on
+# the ProcureMate domain. Copy into the prod dashboard (Auth → Email Templates
+# → Confirm signup).
+[auth.email.template.confirmation]
+subject = "Confirm your ProcureMate email"
+content_path = "./supabase/templates/confirmation.html"
+
+# Sent by supabase.auth.signInWithOtp (app/invite/accept/page.tsx), which is how
+# an invited teammate signs in without a password. Uses TokenHash and carries
+# RedirectTo through /auth/confirm so it returns to the invite-accept page.
+[auth.email.template.magic_link]
+subject = "Your ProcureMate sign-in link"
+content_path = "./supabase/templates/magic_link.html"
+
+# Recovery email points at the cross-device /auth/confirm route (TokenHash),
+# not the default Supabase-hosted ConfirmationURL. A reset requested on desktop
+# must work when opened on a phone, while Gmail sees a ProcureMate link. Copy
+# this same template into the prod dashboard (Auth → Email Templates → Reset
+# Password) to activate it there. See PM-380.
+[auth.email.template.recovery]
+subject = "Reset your ProcureMate password"
+content_path = "./supabase/templates/recovery.html"
+
+[auth.external.google]
+enabled = false
+client_id = "env(SUPABASE_AUTH_GOOGLE_CLIENT_ID)"
+secret = "env(SUPABASE_AUTH_GOOGLE_SECRET)"
